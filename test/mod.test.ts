@@ -258,6 +258,10 @@ test('the website is only asked for its own addresses and known buttons', () => 
   expect(site.press('next')).toContain('playControls__next');
   for (const x of ['toString', 'x', 'constructor']) expect(site.press(x)).toBeNull();
   expect(site.play('1];alert(1)')).toContain('nbi="0"');
+  // a song SoundCloud keeps shut is left alone, and its window over the page is closed again
+  for (const x of [site.play(1), site.playTop]) expect(x).toContain("if(__nbs.shut(find()))return 'locked'");
+  expect(site.play(1)).toContain("return shown?'locked':false");
+  for (const x of ['plus:S.plus(e)', "S.shut(q('.playButton',e))", "S.shut(q('.playButton',h))"]) expect(site.LIST).toContain(x);
   expect(site.seek('x)')).toContain('*0,');
   for (const c of [
     site.PLAYER,

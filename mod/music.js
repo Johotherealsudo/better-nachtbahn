@@ -203,6 +203,8 @@
   #nb .kinds{flex-wrap:wrap}
   #nb .row .side{display:flex;align-items:center;gap:2px}
   #nb .row .side>span{margin-right:10px}
+  #nb .row .side .plus{border:1px solid #ffffff40;border-radius:4px;padding:1px 6px}
+  #nb .row.lock .hit{opacity:.45}
   #nb .row .side .ico{padding:0;margin:0;border-radius:50%}
   #nb .row .side .ico.on{color:#ff6a50}
   #nb .cell{position:relative;min-width:0}
@@ -378,11 +380,11 @@
   };
 
   // ---- what can be done with a song, a playlist or an artist ----
-  const toast = text => {
+  const toast = (text, ms = 2200) => {
     toastE.textContent = text;
     toastE.hidden = false;
     clearTimeout(gone);
-    gone = setTimeout(() => (toastE.hidden = true), 2200);
+    gone = setTimeout(() => (toastE.hidden = true), ms);
   };
   function shut() {
     if (!menu) return false;
@@ -391,6 +393,12 @@
     box.remove();
     if (from.isConnected && open && !web) from.focus({ preventScroll: true });
     return true;
+  }
+  // starts a song. One that SoundCloud keeps shut says why instead of doing nothing
+  function start(x, ask) {
+    const why = () => toast(x.plus ? 'Only with SoundCloud Go+. Try it in Spotify.' : 'SoundCloud does not play this one here.', 4500);
+    if (x.lock) return why();
+    signed(async () => (await api?.sc(ask)) === 'locked' && open && why());
   }
   const DONE = {
     like: ['Liked', 'Like removed'],
@@ -523,7 +531,7 @@
         b.append(e);
       },
       need = (n, w, on) => add(n, () => signed(() => act(x, w)), on);
-    if (x.play) b.append(btn('solid', x.song ? 'Play' : 'Play all', () => signed(() => api?.sc({ do: 'playTop' }))));
+    if (x.play) b.append(btn('solid', x.song ? 'Play' : 'Play all', () => start(x, { do: 'playTop' })));
     if (x.artist) {
       need(x.on ? 'Following' : 'Follow', 'follow', x.on);
       add('Station', () => act(x, 'station'));
@@ -672,11 +680,9 @@
         b = btn(x.kind == 'list' ? 'tile' : 'hit', null, () =>
           x.kind != 'track'
             ? go({ path: x.href })
-            : signed(() =>
-                NB.now?.href == x.href
-                  ? press('play')
-                  : api?.sc(path == QUEUE ? { do: 'queue', id: x.id, what: 'play' } : { do: 'play', id: x.id }),
-              ),
+            : NB.now?.href == x.href
+              ? signed(() => press('play'))
+              : start(x, path == QUEUE ? { do: 'queue', id: x.id, what: 'play' } : { do: 'play', id: x.id }),
         );
       if (box?.className != want) out.push((box = el('div', want)));
       b.dataset.f = x.href;
@@ -688,9 +694,10 @@
         box.append(c);
         continue;
       }
-      const r = el('div', 'row' + (x.kind == 'artist' ? ' artist' : '') + (now ? ' now' : '')),
+      const r = el('div', 'row' + (x.kind == 'artist' ? ' artist' : '') + (now ? ' now' : '') + (x.lock ? ' lock' : '')),
         s = el('span'),
         side = el('span', 'side');
+      if (x.plus) side.append(el('span', 'plus', 'Go+'));
       side.append(el('span', '', x.info));
       r.dataset.h = x.href;
       s.append(el('span', 't', x.title));
