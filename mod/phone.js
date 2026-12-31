@@ -86,6 +86,7 @@
       tint = NB.lively(c.getImageData(0, 0, 24, 24).data);
     }
   };
+  NB.tint = () => tint;
   const font = (g, px, weight = 700) => (g.font = `${weight} ${px}px ${FONT}`);
   // breaks text into at most n lines of width w, the last one shortened with …
   function lines(g, text, w, n) {

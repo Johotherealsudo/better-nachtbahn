@@ -12,6 +12,7 @@ test('lyrics: lines with times, also repeated ones and times inside a line', () 
     { t: 62.5, text: 'Two words' },
   ]);
   expect(L.parse('[00:01.00] <00:01.00> one <00:01.80> two')[0]).toEqual({ t: 1, text: 'one two', words: [{ t: 1, w: 'one' }, { t: 1.8, w: 'two' }] });
+  expect(L.parse('[00:01.00]<00:01.00>one <00:01.80>two <00:02.500>')[0].end).toBe(2.5);
   for (const bad of [undefined, null, '', 5, {}]) expect(L.parse(bad)).toEqual([]);
 });
 test('lyrics: pieces keep the order, all words and at most six per line', () => {
@@ -19,7 +20,7 @@ test('lyrics: pieces keep the order, all words and at most six per line', () => 
     p = L.pieces(L.parse('[00:01.00]' + text + '\n[00:06.00]next line\n[00:20.00]\n[00:22.00]last'));
   const first = p.filter((x: any) => x.line == 0);
   expect(first.length).toBeLessThanOrEqual(6);
-  expect(first.map((x: any) => x.text).join(' ')).toBe(text.toUpperCase());
+  expect(first.map((x: any) => x.text).join(' ')).toBe(text);
   for (let i = 1; i < p.length; i++) expect(p[i].t).toBeGreaterThan(p[i - 1].t);
   expect(first.at(-1).t).toBeLessThan(6);
   // a short line before a long pause is sung at its own speed and goes before the pause ends
@@ -58,4 +59,47 @@ test('lyrics: one question per song, a failed one may be asked again', async () 
   expect(asked).toBe(n);
   expect(await ask('', 'Name', 100)).toEqual({ none: true });
   expect(await ask('Song', 'Name', 0)).toEqual({ none: true });
+});
+const YAML = (words = true, shift = 0) =>
+  `version: '1.0'\nmetadata:\n  title: x\nlines:\n` +
+  [1000, 4000, 8000].map(s => `- text: 'it''s so far'\n  start_ms: ${s + shift}\n  end_ms: ${s + shift + 2000}\n` + (words ? `  words:\n  - text: 'it''s '\n    start_ms: ${s + shift}\n  - text: 'so '\n    start_ms: ${s + shift + 400}\n  - text: far\n    start_ms: ${s + shift + 1100}\n` : '')).join('') +
+  'plain: |-\n  - text: no\n';
+test('lyrics: the time of every word is read and used', () => {
+  const text = words.wordTimes(YAML());
+  expect(text.split('\n')[0]).toBe("[00:01.000]<00:01.000>it's <00:01.400>so <00:02.100>far <00:03.000>");
+  const l = L.parse(text);
+  expect(l.length).toBe(3);
+  expect(l[1].words.map((x: any) => x.t)).toEqual([4, 4.4, 5.1]);
+  const p = L.pieces(l);
+  expect(p[0].words.map((x: any) => x.t)).toEqual([1, 1.4]);
+  expect(p[1]).toMatchObject({ t: 2.1, text: 'far' });
+  expect(words.wordTimes(YAML(false))).toBe('');
+  for (const bad of [null, '', 'lines:\n- text: [\n', 'x', 7]) expect(words.wordTimes(bad)).toBe('');
+  expect(words.wordTimes(YAML().replace('so ', '<script>[x]'))).not.toContain('script>');
+});
+test('lyrics: of several entries the one most agree with is taken, best with word times', () => {
+  const lrc = (s: number) => [1, 4, 8].map(t => `[00:0${t + s}.00]it's so far`).join('\n'),
+    x = (s: number, more = {}) => ({ trackName: 'Song', duration: 200, syncedLyrics: lrc(s), ...more });
+  expect(words.best([x(1), x(0), x(0)], 'Song', 200)).toBe(lrc(0));
+  expect(words.best([x(0), x(0), x(0, { lyricsfile: YAML() })], 'Song', 200)).toContain('<00:01.400>');
+  // word times that stand alone against the others are not believed
+  expect(words.best([x(0), x(0), x(0), x(1, { lyricsfile: YAML(true, 1000) })], 'Song', 200)).toBe(lrc(0));
+});
+test('lyrics: every look, movement and place has a name and its settings row', () => {
+  expect(Object.keys(L.LOOK).length).toBeGreaterThanOrEqual(12);
+  for (const x of Object.values(L.LOOK) as any[]) for (const c of ['top', 'low', 'edge', 'fresh']) expect(x[c].length).toBe(3);
+  expect(L.rows().map((r: any) => r.k)).toEqual(['nbLyr', 'nbLyrM', 'nbLyrP', 'nbLyrS', 'nbLyrT']);
+});
+test('Spotify: the position is exact and the way of the message is added', () => {
+  const { news } = require('../mod/spotify.cjs');
+  const y = news(JSON.stringify({ title: 'a', artist: 'b', pos: 10.25, dur: 100, paused: false, at: Date.now() - 500 }), {});
+  expect(y.pos).toBeGreaterThan(10.7);
+  expect(y.pos).toBeLessThan(10.9);
+  expect(news(JSON.stringify({ title: 'a', pos: 10.25, paused: true, at: Date.now() - 500 }), {}).pos).toBe(10.25);
+});
+test('the words that go into the modded window are checked', () => {
+  const S = require('../mod/song.cjs');
+  expect(S.words({ title: 'a', artist: 'b', text: '[00:01.00]x', state: 'there', more: 1 })).toEqual({ title: 'a', artist: 'b', state: 'there', text: '[00:01.00]x' });
+  expect(S.words({ title: 'a', text: 5, state: 'evil' })).toEqual({ title: 'a', artist: '', state: 'off', text: '' });
+  expect(S.words(null)).toEqual({ title: '', artist: '', state: 'off', text: '' });
 });

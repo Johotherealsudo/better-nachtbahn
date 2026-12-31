@@ -27,7 +27,8 @@ const news = (line, state) => {
     title: t(x.title),
     artist: t(x.artist),
     paused: !!x.paused,
-    pos: n(x.pos),
+    // exact to a fraction of a second, and with the moment it was read: the way here takes time too
+    pos: n(x.pos) + (x.paused || !x.at ? 0 : Math.min(3, Math.max(0, (Date.now() - x.at) / 1000))),
     dur: n(x.dur),
     shuffle: !!x.shuffle,
     repeat: x.repeat == 'one' || x.repeat == 'all' ? x.repeat : '',

@@ -32,9 +32,10 @@
 <header>
   <button class="tab" id="music">Music</button>
   <button class="tab" id="friends">Friends</button>
+  <button class="tab" id="lyrics">Lyrics</button>
   <button id="back">Return to game (F8)</button>
 </header>
-<main>
+<main id="pals">
   <h1>Ride with friends</h1>
   <p>Up to 4 players, all in the modded game. You see each other on the road, and everybody has their own traffic. Your friends need Better Nachtbahn and Better Nachtbahn Lite too.</p>
   <div id="out">
@@ -49,6 +50,14 @@
   </div>
   <p id="state" role="status"></p>
 </main>
+<main id="words" hidden>
+  <h1>Lyrics on the road</h1>
+  <p>The words of your song stand over the road in time with the music, with Better Nachtbahn Lite 3.4 or newer. Their look is set in the mod menu (G), Mods, Better Nachtbahn Lite.</p>
+  <p>While this is on, the title, artist and length of each song are sent to lrclib.net, a free service for lyrics. Nothing else is sent.</p>
+  <section><button class="main" id="sing" aria-pressed="false">Switch lyrics on</button></section>
+  <p id="sung" role="status"></p>
+</main>
 <script src="room.js"></script>
 <script src="friends.js"></script>
+<script src="words.js"></script>
 </html>

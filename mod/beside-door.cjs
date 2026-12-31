@@ -6,8 +6,10 @@ contextBridge.exposeInMainWorld('beside', {
     i.on('nb:mp', (_, { k, ...d }) => f(k, d));
     i.on('bs:me', (_, x) => f('me', x));
     i.on('bs:tab', (_, x) => f('tab', x));
+    i.on('bs:lyr', (_, x) => f('lyr', x));
   },
   news: l => i.send('bs:news', l),
   tab: t => i.send('bs:tab', t),
+  lyrics: on => i.send('bs:lyr', !!on),
   back: () => i.send('bs:back'),
 });

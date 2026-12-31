@@ -9,6 +9,13 @@ exports.song = x => {
   if (x.cover !== undefined) s.cover = typeof x.cover == 'string' && x.cover.length < 4.2e6 && PICTURE.test(x.cover) ? x.cover : '';
   return s;
 };
+// the words of the song with their times: only text goes in, and only while the player has switched lyrics on (F8, Lyrics)
+exports.words = x => ({
+  title: text(x?.title),
+  artist: text(x?.artist),
+  state: ['asking', 'there', 'none', 'failed'].includes(x?.state) ? x.state : 'off',
+  text: typeof x?.text == 'string' ? x.text.slice(0, 120000) : '',
+});
 exports.button = n => (['next', 'prev', 'play'].includes(n) ? n : null);
 // one JSON word per line, in pieces as the pipe delivers them
 exports.lines = tell => {

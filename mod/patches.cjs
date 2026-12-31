@@ -436,7 +436,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Reset to default on the Graphics page resets Foliage',
     find: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];',
-    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbCam=`off`;K.nbLyr=`off`;K.nbLyrT=0;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
+    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbCam=`off`;K.nbLyr=`off`;K.nbLyrM=`fold`;K.nbLyrP=`two`;K.nbLyrS=1;K.nbLyrT=0;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
   },
   {
     area: 'menu',
@@ -612,7 +612,7 @@ const PATCHES = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,nbLyr:`off`,nbLyrT:0,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,nbLyr:`off`,nbLyrM:`fold`,nbLyrP:`two`,nbLyrS:1,nbLyrT:0,rode:!1,' },
 ];
 // the file that holds the first values of the settings
 function patch(src, list = PATCHES) {

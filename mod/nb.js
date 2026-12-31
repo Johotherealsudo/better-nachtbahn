@@ -324,6 +324,24 @@
       },
       true,
     );
+  // the words of a song from the mod's desktop side, and what is kept for a song on this PC
+  NB.askWords = s => window.nbmod?.lyr?.(s.title, s.artist, s.dur);
+  NB.keep = {
+    get: k => {
+      try {
+        return +localStorage.getItem(k) || 0;
+      } catch {
+        return 0;
+      }
+    },
+    set: (k, v) => {
+      try {
+        if (v) localStorage.setItem(k, v);
+        else localStorage.removeItem(k);
+      } catch {}
+    },
+  };
+  NB.setTiming = v => (NB.G.nbLyrT = v);
   // the song as the website or the Spotify app tells it
   const css =
     '#nbcred .t{font-size:30px;font-weight:600;line-height:1.2;color:#fff;margin:0 0 6px}#menu .cred .nbgame{font-size:22px;margin:30px 0 8px;padding-top:22px;border-top:1px solid #ffffff2e}';

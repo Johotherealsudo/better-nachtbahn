@@ -611,7 +611,7 @@ test('nothing the game has itself since 1.7: weather volume, hidden speed, own p
     all = PATCHES.map((p: any) => p.put).join('\n') + (await Promise.all(['ride', 'wear'].map(n => Bun.file(import.meta.dir + '/../mod/' + n + '.js').text()))).join('\n');
   expect(all).not.toMatch(/nbVeil|nbWPic|v\.rain|g\.rain/);
 });
-test('the window for mods of strangers gets a song, three buttons and the places of friends, nothing else', async () => {
+test('the window for mods of strangers gets a song with its words, three buttons and the places of friends, nothing else', async () => {
   const S = require('../mod/song.cjs'),
     read = (n: string) => Bun.file(import.meta.dir + '/../mod/' + n).text(),
     main = await read('main.cjs'),
@@ -621,7 +621,7 @@ test('the window for mods of strangers gets a song, three buttons and the places
   expect(at).toBeLessThan(main.indexOf('ipcMain.'));
   expect(branch.match(/require\('\.\/[^']+'\)/g)).toEqual(["require('./wall.cjs')"]);
   const door = await read('door.cjs');
-  expect(door.match(/i\.(send|on|invoke)\('[^']+'/g)).toEqual(["i.on('nbp:song'", "i.send('nbp:ask'", "i.on('nbp:friends'", "i.send('nbp:me'", "i.send('nbp:press'"]);
+  expect(door.match(/i\.(send|on|invoke)\('[^']+'/g)).toEqual(["i.on('nbp:song'", "i.send('nbp:ask'", "i.on('nbp:words'", "i.send('nbp:ask'", "i.on('nbp:friends'", "i.send('nbp:me'", "i.send('nbp:press'"]);
   expect((await read('wall.cjs')).match(/ipcMain\.\w+\('[^']+'/g)).toEqual(["ipcMain.on('nbp:ask'", "ipcMain.on('nbp:press'", "ipcMain.on('nbp:me'"]);
   expect(['next', 'prev', 'play'].map(S.button)).toEqual(['next', 'prev', 'play']);
   for (const bad of ['', 'like', 'https://x.y', 5, null, {}, ['next']]) expect(S.button(bad)).toBe(null);

@@ -12,6 +12,7 @@ let moved = 0,
   sock = null,
   kid = null,
   song = null,
+  words = S.words(null),
   wanted = false, // F8 before the music part was there
   riding = false, // with friends
   pressed = 0;
@@ -23,6 +24,9 @@ const pipe = '\\\\.\\pipe\\nbplus-' + randomBytes(16).toString('hex'),
   tell = x => {
     if (win && !win.isDestroyed()) win.webContents.send('nbp:song', x);
   };
+const read = () => {
+  if (win && !win.isDestroyed()) win.webContents.send('nbp:words', words);
+};
 const server = net.createServer(c => {
   if (sock) return c.destroy();
   sock = c;
@@ -32,6 +36,8 @@ const server = net.createServer(c => {
   c.on('error', () => {});
   c.on('close', () => {
     sock = song = null;
+    words = S.words(null);
+    read();
     riding = false;
     tell(null);
     if (win && !win.isDestroyed()) win.webContents.send('nbp:friends', null);
@@ -44,6 +50,10 @@ const server = net.createServer(c => {
         riding = !!x.friends;
         if (win && !win.isDestroyed()) win.webContents.send('nbp:friends', x.friends && list(x.friends));
         return;
+      }
+      if ('words' in x) {
+        words = S.words(x.words);
+        return read();
       }
       if ('song' in x) {
         const s = S.song(x.song);
@@ -61,7 +71,9 @@ const start = () => {
   kid.on('exit', gone);
 };
 ipcMain.on('nbp:ask', e => {
-  if (mine(e)) tell(song);
+  if (!mine(e)) return;
+  tell(song);
+  read();
 });
 ipcMain.on('nbp:press', (e, n) => {
   if (!mine(e) || !S.button(n) || Date.now() - pressed < 200) return;

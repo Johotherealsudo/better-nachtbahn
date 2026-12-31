@@ -15,8 +15,8 @@ const pipe = arg('pipe'),
 if (!pipe.startsWith('\\\\.\\pipe\\nbplus-') || !dir) return app.exit(1);
 app.setPath('userData', dir); // the login of the normal game counts here too: the two never run at the same time
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-// the page's own address: these three files and nothing else
-const FILES = { '/beside.html': 'text/html', '/room.js': 'text/javascript', '/friends.js': 'text/javascript' };
+// the page's own address: these four files and nothing else
+const FILES = { '/beside.html': 'text/html', '/room.js': 'text/javascript', '/friends.js': 'text/javascript', '/words.js': 'text/javascript' };
 protocol.registerSchemesAsPrivileged([{ scheme: 'beside', privileges: { standard: true, secure: true } }]);
 let sock = null,
   win = null,
@@ -27,14 +27,41 @@ let sock = null,
 const songs = { sc: null, sp: null };
 let from = 'sc';
 const put = x => sock?.write(JSON.stringify(x) + '\n');
+// ---- lyrics: only while the player has switched them on in this window (F8, Lyrics), never at the wish of a mod ----
+const ask = require('./lyrics.cjs')(web_),
+  note = path.join(dir, 'nb-lyrics.json');
+let lyrics = false,
+  words = null, // {title, artist, state, text} of the song now
+  wish = '';
+try {
+  lyrics = JSON.parse(fs.readFileSync(note, 'utf8')).on === true;
+} catch {}
+const tellWords = x => {
+  words = x;
+  put({ words: x });
+  if (win && !win.isDestroyed()) win.webContents.send('bs:lyr', { on: lyrics, state: x?.state || '', title: x?.title || '' });
+};
+async function sing(s) {
+  const key = lyrics && s && s.dur > 0 ? JSON.stringify([s.title, s.artist, Math.round(s.dur)]) : '';
+  if (key == wish) return;
+  wish = key;
+  if (!key) return tellWords(null);
+  const of = { title: s.title, artist: s.artist };
+  tellWords({ ...of, state: 'asking' });
+  const r = await ask(s.title, s.artist, s.dur);
+  if (wish != key) return;
+  tellWords({ ...of, state: r.text ? 'there' : r.none ? 'none' : 'failed', text: r.text });
+  if (r.failed) setTimeout(() => wish == key && (wish = ''), 30000); // asked again with the next second of the song
+}
 // the one that began to play last is shown
 const heard = (who, x) => {
   const was = songs[who];
   songs[who] = S.song(x);
   if (songs[who] && !songs[who].paused && (!was || was.paused || !songs[from])) from = who;
   if (!songs[from]) from = songs.sc ? 'sc' : 'sp';
-  const s = songs[from],
-    pic = s?.cover || '',
+  const s = songs[from];
+  sing(s);
+  const pic = s?.cover || '',
     key = JSON.stringify(s && { ...s, cover: 0 });
   if (key == sent && pic == sentCover) return;
   put({ song: s && { ...s, cover: pic == sentCover ? undefined : pic } });
@@ -130,7 +157,10 @@ function open() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.loadURL('beside://page/beside.html');
-  win.webContents.on('did-finish-load', () => turn(tab));
+  win.webContents.on('did-finish-load', () => {
+    turn(tab);
+    tellWords(words);
+  });
   view = new WebContentsView({
     webPreferences: { session: web.session(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -173,7 +203,16 @@ function turn(t) {
 }
 const fromPage = e => !!win && !win.isDestroyed() && e.senderFrame === win.webContents.mainFrame;
 ipcMain.on('bs:back', e => fromPage(e) && back());
-ipcMain.on('bs:tab', (e, t) => fromPage(e) && ['music', 'friends'].includes(t) && turn(t));
+ipcMain.on('bs:tab', (e, t) => fromPage(e) && ['music', 'friends', 'lyrics'].includes(t) && turn(t));
+ipcMain.on('bs:lyr', (e, on) => {
+  if (!fromPage(e)) return;
+  lyrics = on === true;
+  try {
+    fs.writeFileSync(note, JSON.stringify({ on: lyrics }));
+  } catch {}
+  sing(songs[from]);
+  tellWords(words);
+});
 ipcMain.on('bs:news', (e, l) => fromPage(e) && put({ friends: l && list(l) }));
 require('./signal.cjs').install(
   ipcMain,

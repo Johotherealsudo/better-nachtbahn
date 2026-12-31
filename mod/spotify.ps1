@@ -47,12 +47,12 @@ while ($true) {
     $p = Wait-For ($s.TryGetMediaPropertiesAsync()) $Props; $plays = "$($info.PlaybackStatus)" -eq 'Playing'
     # Windows notes the position only now and then; the time since then is added
     $pos = $line.Position.TotalSeconds; if ($plays) { $since = ([DateTimeOffset]::UtcNow - $line.LastUpdatedTime).TotalSeconds; if ($since -gt 0 -and $since -lt 86400) { $pos += $since } }
-    $dur = $line.EndTime.TotalSeconds; if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
+    $dur = $line.EndTime.TotalSeconds; if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }; $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     $repeat = switch ("$($info.AutoRepeatMode)") { 'Track' { 'one' } 'List' { 'all' } default { '' } }
     $out = [ordered]@{ title = "$($p.Title)"; artist = "$($p.Artist)"; paused = -not $plays; pos = [math]::Floor($pos); dur = [math]::Floor($dur); shuffle = [bool]$info.IsShuffleActive; repeat = $repeat; canShuffle = [bool]$info.Controls.IsShuffleEnabled; canRepeat = [bool]$info.Controls.IsRepeatEnabled }
     # the picture comes a moment after the title, so it is looked at a few times
     $id = $out.title + '|' + $out.artist; if ($id -ne $song) { $song = $id; $looks = 12 }
     if ($looks -gt 0) { $looks--; $a = Picture $p.Thumbnail; if ($a -ne $art) { $art = $a; Say @{ art = $a } } }
-    $key = ConvertTo-Json $out -Compress; if ($key -ne $said) { $said = $key; Say $out }
+    $key = ConvertTo-Json $out -Compress; if ($key -ne $said) { $said = $key; $out.pos = [math]::Round($pos, 3); $out.at = $now; Say $out }
   } catch { [Console]::Error.WriteLine($_.Exception.Message); Start-Sleep -Milliseconds 250 }
 }
