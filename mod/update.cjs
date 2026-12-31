@@ -4,7 +4,7 @@ const { spawn } = require('child_process'),
   fs = require('fs'),
   os = require('os'),
   path = require('path');
-const RAW = 'https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn-plus/main';
+const RAW = 'https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main';
 const parts = v => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null);
 const newer = (a, b) => {
   const x = parts(a),

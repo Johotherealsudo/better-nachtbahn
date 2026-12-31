@@ -23,7 +23,7 @@
     ramp, // the game bundle points S at its own settings
     // the mod's part of the game's Credits page, above the game's own
     credits:
-      () => `<div id="nbcred"><p class="t">Better Nachtbahn Plus</p><p>Version ${NB.version || ''}, an unofficial mod by Johotherealsudo. Free on github.com/Johotherealsudo/better-nachtbahn-plus, the mod's own code under the MIT licence.</p>
+      () => `<div id="nbcred"><p class="t">Better Nachtbahn</p><p>Version ${NB.version || ''}, an unofficial mod by Johotherealsudo. Free on github.com/Johotherealsudo/better-nachtbahn, the mod's own code under the MIT licence.</p>
       <h3>The game</h3><p>NACHTBAHN is made by MotatoDev and belongs to MotatoDev: motatodev.itch.io/nachtbahn. Without it there would be nothing to make better. MotatoDev has nothing to do with this mod.</p>
       <h3>New in the mod</h3><p>Speed feel, dusk and night skies, SoundCloud and Spotify on the phone, multiplayer for four and the computer riders.</p>
       <h3>Parts by others</h3><p>The addresses the ad blocker knows: EasyList, EasyPrivacy and EasyList Germany by The EasyList authors (easylist.to), Creative Commons Attribution-ShareAlike 3.0.</p>
@@ -45,7 +45,7 @@
           n: 'Version of the mod',
           v: () => NB.version,
           d: () =>
-            'The version of Better Nachtbahn you are playing. New versions are on github.com/Johotherealsudo/better-nachtbahn-plus.',
+            'The version of Better Nachtbahn you are playing. New versions are on github.com/Johotherealsudo/better-nachtbahn.',
           f() {},
         },
         {

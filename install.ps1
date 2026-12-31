@@ -1,11 +1,11 @@
 # Better Nachtbahn installer (unofficial).
-#   irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn-plus/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main/install.ps1 | iex
 # What it does: puts the mod into <game>\resources\app, renames the game's app.asar to game.asar next to it, and flips
 # three switches (3 bytes) inside NACHTBAHN.exe, so the game loads that folder. uninstall.ps1 undoes all of it.
 # The game is found by itself, installed or unpacked from the ZIP into Downloads, Desktop or Documents; another place can be given with $env:NACHTBAHN_PATH.
 & {
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
-  $repo = 'Johotherealsudo/better-nachtbahn-plus'; $temp = $null
+  $repo = 'Johotherealsudo/better-nachtbahn'; $temp = $null
   try {
     # ---- find the game ----
     $places = @($env:NACHTBAHN_PATH)

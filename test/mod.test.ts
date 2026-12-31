@@ -183,7 +183,7 @@ test('name: Better Nachtbahn wherever a player reads it', () => {
     'mod/package.json',
   ])
     for (const l of readFileSync(at + f, 'utf8').split('\n')) if (old.test(l)) expect(l).toContain('$was = ');
-  expect(readFileSync(at + 'README.md', 'utf8')).toContain('Johotherealsudo/better-nachtbahn-plus/main/install.ps1');
+  expect(readFileSync(at + 'README.md', 'utf8')).toContain('Johotherealsudo/better-nachtbahn/main/install.ps1');
   NB.version = '1';
   for (const x of ['Better Nachtbahn', 'MotatoDev', 'EasyList']) expect(NB.credits()).toContain(x);
 });
@@ -506,7 +506,7 @@ test('the update button compares versions as numbers and takes nothing but versi
 });
 test("the update runs the installer of the mod's own page and nothing else", async () => {
   const s = await Bun.file(import.meta.dir + '/../mod/update.cjs').text();
-  expect(s.match(/https?:\/\/[^\s'`]+/g)).toEqual(['https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn-plus/main']);
+  expect(s.match(/https?:\/\/[^\s'`]+/g)).toEqual(['https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main']);
 });
 test('the mod says which game version it needs', async () => {
   const p = await Bun.file(import.meta.dir + '/../mod/package.json').json();

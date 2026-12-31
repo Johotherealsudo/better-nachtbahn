@@ -1,8 +1,10 @@
-# Better Nachtbahn Plus
+# Better Nachtbahn
 
 An unofficial mod for [NACHTBAHN](https://motatodev.itch.io/nachtbahn) by MotatoDev, made for version 1.7.1 on Windows. It makes speed feel fast, brings SoundCloud and Spotify onto the phone on your handlebar and lets you ride online with up to 3 friends.
 
-This is the big version with an installer. It also brings music into the game's own window for mods, so ZIP mods by others and your songs run in the same ride. If you want no installer, take the small one: [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn).
+**New names since 31 December 2026:** this mod was called Better Nachtbahn Plus. The small mod that had the name Better Nachtbahn before is now [Better Nachtbahn Lite](https://github.com/Johotherealsudo/better-nachtbahn-lite).
+
+This is the big version with an installer. It also brings music into the game's own window for mods, so ZIP mods by others and your songs run in the same ride. If you want no installer, take the small one: [Better Nachtbahn Lite](https://github.com/Johotherealsudo/better-nachtbahn-lite).
 
 ![Riding with a song on the phone](docs/ride.jpg)
 
@@ -13,12 +15,12 @@ You need the game itself, from [its own page](https://motatodev.itch.io/nachtbah
 Install NACHTBAHN or unpack its ZIP (right click, **Extract All**), close the game, open PowerShell and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn-plus/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main/install.ps1 | iex
 ```
 
 Then start NACHTBAHN as always. The mod is in it.
 
-**Do not drop a ZIP of this page on Settings, Mods.** The game answers with "Not taken in" and "The file name .gitattributes is not allowed", because "Source code (zip)" is only the source of this mod. Plus comes in with the command above. The ZIP for the game's mod page is the small mod: [better-nachtbahn-3.2.zip](https://github.com/Johotherealsudo/better-nachtbahn/releases/download/v3.2/better-nachtbahn-3.2.zip).
+**Do not drop a ZIP of this page on Settings, Mods.** The game answers with "Not taken in" and "The file name .gitattributes is not allowed", because "Source code (zip)" is only the source of this mod. This mod comes in with the command above. The ZIP for the game's mod page is the small mod: [better-nachtbahn-lite-3.3.1.zip](https://github.com/Johotherealsudo/better-nachtbahn-lite/releases/download/v3.3.1/better-nachtbahn-lite-3.3.1.zip).
 
 ## Uninstall
 
@@ -52,13 +54,13 @@ Three things of the mod are gone, because the game has them now: the volume of r
 
 ## Together with mods from ZIPs
 
-**Settings, Mods, Start modded** opens the game's own window for mods. Better Nachtbahn Plus works together with it:
+**Settings, Mods, Start modded** opens the game's own window for mods. This mod works together with it:
 
-1. Put the ZIP of the small [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn) 3.2 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
+1. Put the ZIP of [Better Nachtbahn Lite](https://github.com/Johotherealsudo/better-nachtbahn-lite) 3.2 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
 2. Press **Start modded**. **F8** opens a page over the game with **Music** (SoundCloud) and **Friends**. F8 again goes back to the ride. The Spotify app shows up by itself.
 3. **K** is the next song, **J** the one before, **I** pauses. On the controller: the cross and Y. Keys and the look of the phone are in the mod menu (G).
 
-**Friends** in this window: one hosts and sends the invite code, up to three others join. All of you need Better Nachtbahn Plus and the small mod, and all press **Start modded**. You see each other on the road with your names, everybody has their own traffic, and **X** brings you to a friend. Shared traffic, races against friends and slipstream are only in the normal window.
+**Friends** in this window: one hosts and sends the invite code, up to three others join. All of you need Better Nachtbahn and Better Nachtbahn Lite, and all press **Start modded**. You see each other on the road with your names, everybody has their own traffic, and **X** brings you to a friend. Shared traffic, races against friends and slipstream are only in the normal window.
 
 The game keeps the internet away from its window for mods, and that stays so. Music and friends run in a program of their own beside it. ZIP mods can see the song, the names and places of friends, and press next, previous and pause. They never see the invite code or your login.
 
