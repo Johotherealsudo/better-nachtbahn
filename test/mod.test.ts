@@ -228,6 +228,12 @@ test("the phone's looks: unknown values fall back, colours come from the cover",
   expect(NB.time(3725)).toBe('1:02:05');
   expect(NB.time(NaN)).toBe('0:00');
 });
+test('the code field of the Friends page lets every key through', () => {
+  const s = readFileSync(new URL('../mod/friends.js', import.meta.url), 'utf8');
+  // an on… handler that gives back false swallows the key, so a key handler has braces
+  expect(s).toContain("$('join').onkeydown");
+  expect(s).not.toMatch(/\.onkey\w+ = \w+ => [^{]/);
+});
 test('the website is only asked for its own addresses and known buttons', () => {
   for (const p of [
     '/discover',

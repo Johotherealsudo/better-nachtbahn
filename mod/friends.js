@@ -186,7 +186,10 @@
   $('name').value = localStorage.getItem('name') || '';
   $('host').onclick = host;
   $('go').onclick = join;
-  $('join').onkeydown = e => e.key == 'Enter' && join();
+  // braces on purpose: a handler that gives back false swallows the key
+  $('join').onkeydown = e => {
+    if (e.key == 'Enter') join();
+  };
   $('leave').onclick = () => leave();
   $('copy').onclick = async () => draw((await api.mp({ op: 'copy' })) ? 'Copied. Send it only to friends.' : '');
   $('back').onclick = () => api.back();
