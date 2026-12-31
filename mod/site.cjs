@@ -40,9 +40,10 @@ exports.go = p =>
 exports.more = run(
   `if(S.down)return false;S.down=true;return(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),end=document.documentElement.scrollHeight;for(let y=Math.max(0,scrollY-600);y<end;y+=900){scrollTo(0,y);await w(120)}scrollTo(0,end);S.down=false;return true})()`,
 );
-// SoundCloud asks about cookies once, and plays nothing for a new guest until that is answered. The answer is no to all of them; true when it was given just now
+// SoundCloud asks about cookies once, and plays nothing for a new guest until that is answered and the page was loaded anew.
+// The answer is no to all of them, unless the player was faster; true when it was given just now, by either
 exports.refuse = run(
-  `return new Promise(done=>{let n=0;const i=setInterval(()=>{const b=q('#onetrust-reject-all-handler');if(b&&b.offsetParent){clearInterval(i);b.click();setTimeout(()=>done(true),900)}else if(++n>16){clearInterval(i);done(false)}},500)})`,
+  `return new Promise(done=>{const said=()=>document.cookie.includes('OptanonAlertBoxClosed');if(said())return done(false);let n=0;const i=setInterval(()=>{if(said()){clearInterval(i);setTimeout(()=>done(true),500);return}const b=q('#onetrust-reject-all-handler');if(b&&b.offsetParent)b.click();if(++n>120){clearInterval(i);done(false)}},500)})`,
 );
 // a play button is a link without an address: until the website's code behind it has woken up, a click is lost and even loads the page anew.
 // S.hit stops that, tells the whole way of a mouse and clicks until the button has changed

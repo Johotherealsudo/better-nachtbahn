@@ -10,6 +10,7 @@ let win = null,
   sock = null,
   kid = null,
   song = null,
+  wanted = false, // F8 before the music part was there
   pressed = 0;
 const pipe = '\\\\.\\pipe\\nbplus-' + randomBytes(16).toString('hex'),
   put = x => sock?.write(JSON.stringify(x) + '\n'),
@@ -21,6 +22,8 @@ const server = net.createServer(c => {
   if (sock) return c.destroy();
   sock = c;
   c.setEncoding('utf8');
+  if (wanted) put({ show: true });
+  wanted = false;
   c.on('error', () => {});
   c.on('close', () => {
     sock = song = null;
@@ -61,7 +64,8 @@ app.on('browser-window-created', (_, w) => {
     if (i.type != 'keyDown' || i.code != 'F8') return;
     e.preventDefault();
     start();
-    put({ show: true });
+    if (sock) put({ show: true });
+    else wanted = true;
   });
 });
 app.whenReady().then(() => {
