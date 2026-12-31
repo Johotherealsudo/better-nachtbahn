@@ -338,6 +338,9 @@ function change() {
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }
 const info = JSON.parse(fs.readFileSync(path.join(GAME, 'package.json'), 'utf8'));
+// The ZIP version of the game loads newer data files and would mix them with the mod's files, which fit exactly one version. Told that it is a
+// portable copy, it uses its own files only. The installed version (it has app-update.yml) updates itself as a whole and is left alone.
+if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) process.env.PORTABLE_EXECUTABLE_FILE ||= process.execPath;
 app.setVersion(info.version);
 app.setAppPath(GAME);
 // the update button: get, look (asked by the player), quiet (once per start) and go
