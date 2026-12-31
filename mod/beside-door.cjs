@@ -1,0 +1,13 @@
+// Between the page beside the game (beside.html) and its program. Never loaded into the game's window.
+const { contextBridge, ipcRenderer: i } = require('electron');
+contextBridge.exposeInMainWorld('beside', {
+  mp: m => i.invoke('nb:mp', m),
+  on: f => {
+    i.on('nb:mp', (_, { k, ...d }) => f(k, d));
+    i.on('bs:me', (_, x) => f('me', x));
+    i.on('bs:tab', (_, x) => f('tab', x));
+  },
+  news: l => i.send('bs:news', l),
+  tab: t => i.send('bs:tab', t),
+  back: () => i.send('bs:back'),
+});

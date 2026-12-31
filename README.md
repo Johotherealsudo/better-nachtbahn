@@ -46,13 +46,15 @@ Three things of the mod are gone, because the game has them now: the volume of r
 
 ## Together with mods from ZIPs
 
-**Settings, Mods, Start modded** opens the game's own window for mods. Better Nachtbahn Plus works together with it since 4.1:
+**Settings, Mods, Start modded** opens the game's own window for mods. Better Nachtbahn Plus works together with it:
 
-1. Put the ZIP of the small [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn) 3.1 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
-2. Press **Start modded**. **F8** opens SoundCloud over the game, F8 again goes back to the ride. The Spotify app shows up by itself.
+1. Put the ZIP of the small [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn) 3.2 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
+2. Press **Start modded**. **F8** opens a page over the game with **Music** (SoundCloud) and **Friends**. F8 again goes back to the ride. The Spotify app shows up by itself.
 3. **K** is the next song, **J** the one before, **I** pauses. On the controller: the cross and Y. Keys and the look of the phone are in the mod menu (G).
 
-Online rides stay in the normal window. In the window for mods they would give code of strangers a way out to the internet.
+**Friends** in this window: one hosts and sends the invite code, up to three others join. All of you need Better Nachtbahn Plus and the small mod, and all press **Start modded**. You see each other on the road with your names, everybody has their own traffic, and **X** brings you to a friend. Shared traffic, races against friends and slipstream are only in the normal window.
+
+The game keeps the internet away from its window for mods, and that stays so. Music and friends run in a program of their own beside it. ZIP mods can see the song, the names and places of friends, and press next, previous and pause. They never see the invite code or your login.
 
 ## Computer riders
 

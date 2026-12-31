@@ -1,16 +1,19 @@
 // Runs in the modded game, outside of its page. The game locks that whole program away from the internet, so music needs a program of its own beside it.
-// The two talk over a pipe on this PC with a secret name. Out of the page come three buttons, into the page goes the checked song: see door.cjs and song.cjs.
+// The two talk over a pipe on this PC with a secret name. Out of the page come three buttons and the place of the bike, into the page go the checked song and the places of friends: see door.cjs, song.cjs and room.js.
 const { app, ipcMain, session } = require('electron'),
   { spawn } = require('child_process'),
   { randomBytes } = require('crypto'),
   net = require('net'),
   path = require('path'),
-  S = require('./song.cjs');
-let win = null,
+  S = require('./song.cjs'),
+  { place: spot, list } = require('./room.js');
+let moved = 0,
+  win = null,
   sock = null,
   kid = null,
   song = null,
   wanted = false, // F8 before the music part was there
+  riding = false, // with friends
   pressed = 0;
 const pipe = '\\\\.\\pipe\\nbplus-' + randomBytes(16).toString('hex'),
   put = x => sock?.write(JSON.stringify(x) + '\n'),
@@ -29,12 +32,19 @@ const server = net.createServer(c => {
   c.on('error', () => {});
   c.on('close', () => {
     sock = song = null;
+    riding = false;
     tell(null);
+    if (win && !win.isDestroyed()) win.webContents.send('nbp:friends', null);
   });
   c.on(
     'data',
     S.lines(x => {
       if (x.back) return win?.focus();
+      if ('friends' in x) {
+        riding = !!x.friends;
+        if (win && !win.isDestroyed()) win.webContents.send('nbp:friends', x.friends && list(x.friends));
+        return;
+      }
       if ('song' in x) {
         const s = S.song(x.song);
         song = s && { ...s, cover: s.cover ?? song?.cover ?? '' };
@@ -57,6 +67,14 @@ ipcMain.on('nbp:press', (e, n) => {
   if (!mine(e) || !S.button(n) || Date.now() - pressed < 200) return;
   pressed = Date.now();
   put({ press: n });
+});
+// where the bike is, for the friends; nothing leaves while nobody rides along
+ipcMain.on('nbp:me', (e, x) => {
+  if (!riding || !mine(e) || Date.now() - moved < 30) return;
+  const at = spot(x);
+  if (!at) return;
+  moved = Date.now();
+  put({ me: at });
 });
 app.on('browser-window-created', (_, w) => {
   if (win) return;

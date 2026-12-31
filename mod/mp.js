@@ -960,7 +960,7 @@
         setTimeout(p.gone, 500);
       };
       if (quick || m.t != 'hello') return;
-      if (m.v !== VERSION) return no('You and your friend need the same version of the mod.');
+      if (m.v !== VERSION) return no('You and your friend need the same version of the mod, and both the same game: normal or modded.');
       const seat = () => [2, 3, 4].find(i => !mp.riders.some(r => r.id == i));
       if (!seat() && bots().length) dropBot(bots().at(-1));
       const id = seat();

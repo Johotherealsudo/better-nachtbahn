@@ -531,7 +531,7 @@ test('every file of the mod is readable text', () => {
   const fs = require('fs'),
     dir = import.meta.dir + '/../mod/';
   for (const f of fs.readdirSync(dir).filter((f: string) => !f.startsWith('.'))) {
-    expect(f).toMatch(/\.(js|cjs|json|ps1|txt)$/);
+    expect(f).toMatch(/\.(js|cjs|json|ps1|txt|html)$/);
     const bytes = fs.readFileSync(dir + f);
     expect([f, bytes.includes(0)]).toEqual([f, false]);
     if (/js$/.test(f) && f != 'patches.cjs') {
@@ -594,7 +594,7 @@ test('nothing the game has itself since 1.7: weather volume, hidden speed, own p
     all = PATCHES.map((p: any) => p.put).join('\n') + (await Promise.all(['ride', 'wear'].map(n => Bun.file(import.meta.dir + '/../mod/' + n + '.js').text()))).join('\n');
   expect(all).not.toMatch(/nbVeil|nbWPic|v\.rain|g\.rain/);
 });
-test('the window for mods of strangers gets a song and three buttons, nothing else', async () => {
+test('the window for mods of strangers gets a song, three buttons and the places of friends, nothing else', async () => {
   const S = require('../mod/song.cjs'),
     read = (n: string) => Bun.file(import.meta.dir + '/../mod/' + n).text(),
     main = await read('main.cjs'),
@@ -604,8 +604,8 @@ test('the window for mods of strangers gets a song and three buttons, nothing el
   expect(at).toBeLessThan(main.indexOf('ipcMain.'));
   expect(branch.match(/require\('\.\/[^']+'\)/g)).toEqual(["require('./wall.cjs')"]);
   const door = await read('door.cjs');
-  expect(door.match(/i\.(send|on|invoke)\('[^']+'/g)).toEqual(["i.on('nbp:song'", "i.send('nbp:ask'", "i.send('nbp:press'"]);
-  expect((await read('wall.cjs')).match(/ipcMain\.\w+\('[^']+'/g)).toEqual(["ipcMain.on('nbp:ask'", "ipcMain.on('nbp:press'"]);
+  expect(door.match(/i\.(send|on|invoke)\('[^']+'/g)).toEqual(["i.on('nbp:song'", "i.send('nbp:ask'", "i.on('nbp:friends'", "i.send('nbp:me'", "i.send('nbp:press'"]);
+  expect((await read('wall.cjs')).match(/ipcMain\.\w+\('[^']+'/g)).toEqual(["ipcMain.on('nbp:ask'", "ipcMain.on('nbp:press'", "ipcMain.on('nbp:me'"]);
   expect(['next', 'prev', 'play'].map(S.button)).toEqual(['next', 'prev', 'play']);
   for (const bad of ['', 'like', 'https://x.y', 5, null, {}, ['next']]) expect(S.button(bad)).toBe(null);
   // no address, no login, no other field gets through
@@ -619,4 +619,56 @@ test('the window for mods of strangers gets a song and three buttons, nothing el
   f('{"a":1}\n{"b"');
   f(':2}\nnot json\n{"c":3}\n');
   expect(got).toEqual([{ a: 1 }, { b: 2 }, { c: 3 }]);
+});
+
+// ---- a ride with friends in the modded game (room.js) ----
+import { Room, list, place } from '../mod/room.js';
+const ride = () => {
+  let t = 1000;
+  const now = () => t,
+    host = new Room('Ann', true, () => {}, now),
+    join = (name: string, change = (x: any) => x) => {
+      const said: string[] = [],
+        g: any = new Room(name, false, (k: string, w: string) => said.push(k + (w ? ': ' + w : '')), now),
+        a: any = { rtt: 0, close() { host.lost(a); g.lost(b); } },
+        b: any = { rtt: 0, close: () => a.close() },
+        copy = (x: any) => JSON.parse(JSON.stringify(x));
+      a.say = (x: any) => g.hear(b, copy(x), false);
+      a.fast = (x: any) => g.hear(b, copy(x), true);
+      b.say = (x: any) => host.hear(a, change(copy(x)), false);
+      b.fast = (x: any) => host.hear(a, copy(x), true);
+      g.hello(b);
+      return { g, a, b, said };
+    };
+  return { host, join, later: (ms: number) => (t += ms) };
+};
+test('friends: four ride together, the fifth is told why not', () => {
+  const { host, join } = ride(),
+    [b, c, d, e] = ['Ben', 'Cem', 'Dia', 'Eve'].map(n => join(n));
+  expect([b.g.id, c.g.id, d.g.id, e.g.id]).toEqual([2, 3, 4, 0]);
+  expect(e.said[0]).toContain('full');
+  host.me = [100, 2, 30, 0, 0, 1];
+  b.g.me = [120, 5, 31, 0, 0.1, 1];
+  b.g.send();
+  host.send();
+  expect(c.g.news().map((r: any) => [r[0], r[1], r[2]?.[0]])).toEqual([[1, 'Ann', 100], [2, 'Ben', 120], [4, 'Dia', undefined]]);
+  b.a.close();
+  expect(host.riders.map((r: any) => r.name)).toEqual(['Cem', 'Dia']);
+  expect(c.g.riders.map((r: any) => r.name)).toEqual(['Ann', 'Dia']);
+  expect(join('Fay').g.id).toBe(2);
+});
+test('friends: a player of the normal game is told where to go', () => {
+  const { host, join } = ride(),
+    x = join('Old', m => ({ ...m, v: 1 }));
+  expect(x.said[0]).toContain('Start modded');
+  expect(host.riders.length).toBe(0);
+});
+test('friends: nonsense never gets through', () => {
+  for (const x of [null, [], [1, 2, 3], [NaN, 0, 0, 0, 0, 1], ['1', 0, 0, 0, 0, 1], [1, 0, 900, 0, 0, 1], [1, 0, 9, 0, 0, 1, 7], { length: 6 }]) expect(place(x)).toBe(null);
+  expect(list('x')).toEqual([]);
+  expect(list([[9, 'a'], [2, 'a\u202e<b>'.repeat(20), [1], -1], null, [3], [4]])).toEqual([[2, 'a<b>a<b>a<b>a<b>', null, 60000]]);
+  const { host, join } = ride(),
+    b = join('Ben');
+  for (const m of [null, 5, 'x', [], { m: 'x' }, { r: 1 }]) for (const q of [true, false]) { host.hear(b.a, m as any, q); b.g.hear(b.b, m as any, q); }
+  expect(host.news()).toEqual([[2, 'Ben', null, 60000]]);
 });

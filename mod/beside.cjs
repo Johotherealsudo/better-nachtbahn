@@ -1,17 +1,23 @@
-// The music beside the modded game: a small program of its own, with internet, a window for SoundCloud (F8) and an ear for the Spotify app.
-// Nothing of it can be reached from the modded window but three buttons. It ends when the game does.
-const { app, BrowserWindow, WebContentsView, net: web_ } = require('electron'),
+// Music and friends beside the modded game: a small program of its own, with internet, a page over the game (F8) and an ear for the Spotify app.
+// The modded window reaches three buttons of it and tells where the bike is, nothing else. It ends when the game does.
+const { app, BrowserWindow, WebContentsView, clipboard, ipcMain, protocol, session, net: web_ } = require('electron'),
+  fs = require('fs'),
   net = require('net'),
+  path = require('path'),
   hosts = require('./hosts.cjs'),
   site = require('./site.cjs'),
   web = require('./web.cjs'),
   S = require('./song.cjs'),
+  { place: spot, list } = require('./room.js'),
   arg = n => process.argv.find(a => a.startsWith(`--nb-${n}=`))?.slice(n.length + 6) || '';
 const pipe = arg('pipe'),
   dir = arg('dir');
 if (!pipe.startsWith('\\\\.\\pipe\\nbplus-') || !dir) return app.exit(1);
 app.setPath('userData', dir); // the login of the normal game counts here too: the two never run at the same time
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// the page's own address: these three files and nothing else
+const FILES = { '/beside.html': 'text/html', '/room.js': 'text/javascript', '/friends.js': 'text/javascript' };
+protocol.registerSchemesAsPrivileged([{ scheme: 'beside', privileges: { standard: true, secure: true } }]);
 let sock = null,
   win = null,
   view = null,
@@ -63,17 +69,12 @@ async function read() {
   }
   heard('sc', { ...x, cover: cover.data });
 }
-// The music page lies over the game like a page of the game: no frame, same place, same size, a bar on top. Only the picture of it is in the game, the program is not.
-const BAR = 56,
-  BACK = 'https://back.invalid/',
-  HEAD =
-    'data:text/html;charset=utf-8,' +
-    encodeURIComponent(
-      `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><style>body{margin:0;height:${BAR}px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#090c10;color:#fff;font:600 22px "Segoe UI",sans-serif;box-sizing:border-box;user-select:none}a{padding:8px 18px;border-radius:4px;background:#1f2831;color:#fff;font-size:17px;text-decoration:none}a:hover,a:focus{background:#2f3b47;outline:none}</style>Music<a href="${BACK}" draggable="false">Return to game (F8)</a>`,
-    );
+// Lies over the game like a page of the game: no frame, same place, same size. beside.html is the bar and the page for friends, SoundCloud covers it under the bar.
+const BAR = 56;
 let at = { x: 100, y: 100, width: 1280, height: 800 },
   game = true, // the game has the focus
   low = null,
+  tab = 'music',
   over = false;
 const lay = () => {
   if (!win || win.isDestroyed()) return;
@@ -96,6 +97,13 @@ const f8 = c =>
     back();
   });
 function open() {
+  const own = session.fromPartition('persist:nb-beside');
+  own.setPermissionRequestHandler((_, __, f) => f(false));
+  own.protocol.handle('beside', r => {
+    const f = new URL(r.url).pathname;
+    if (!Object.hasOwn(FILES, f)) return new Response('', { status: 404 });
+    return new Response(fs.readFileSync(path.join(__dirname, f)), { headers: { 'content-type': FILES[f] + '; charset=utf-8' } });
+  });
   win = new BrowserWindow({
     ...at,
     frame: false,
@@ -108,16 +116,21 @@ function open() {
     roundedCorners: false,
     show: false,
     backgroundColor: '#090c10',
-    title: 'Music',
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    title: 'Better Nachtbahn',
+    webPreferences: {
+      session: own,
+      preload: path.join(__dirname, 'beside-door.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false, // friends go on seeing you while the page is shut
+    },
   });
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', e => {
-    e.preventDefault();
-    if (e.url == BACK) back();
-  });
-  win.loadURL(HEAD);
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.loadURL('beside://page/beside.html');
+  win.webContents.on('did-finish-load', () => turn(tab));
   view = new WebContentsView({
     webPreferences: { session: web.session(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
@@ -150,13 +163,31 @@ function lower() {
     if (win.isVisible() && !win.isFocused() && !game) win.setAlwaysOnTop(false);
   }, 400);
 }
+const hold = () => (tab == 'music' ? view : win).webContents.focus();
+// music or friends
+function turn(t) {
+  tab = t;
+  view.setVisible(t == 'music');
+  win.webContents.send('bs:tab', t);
+  if (win.isVisible()) hold();
+}
+const fromPage = e => !!win && !win.isDestroyed() && e.senderFrame === win.webContents.mainFrame;
+ipcMain.on('bs:back', e => fromPage(e) && back());
+ipcMain.on('bs:tab', (e, t) => fromPage(e) && ['music', 'friends'].includes(t) && turn(t));
+ipcMain.on('bs:news', (e, l) => fromPage(e) && put({ friends: l && list(l) }));
+require('./signal.cjs').install(
+  ipcMain,
+  fromPage,
+  (c, d) => win?.webContents.send(c, d),
+  t => clipboard.writeText(t),
+);
 const watch = on => {
   game = on;
   if (!win?.isVisible()) return;
   if (!on) return lower();
   raise();
   win.focus();
-  view.webContents.focus();
+  hold();
 };
 function show() {
   if (!win) open();
@@ -166,7 +197,7 @@ function show() {
   win.show();
   win.moveTop();
   win.focus();
-  view.webContents.focus();
+  hold();
 }
 const end = () => {
   if (over) return;
@@ -188,6 +219,7 @@ app.whenReady().then(() => {
     S.lines(x => {
       if (x.at) place(x.at);
       if ('game' in x) return watch(!!x.game);
+      if (x.me) return win?.webContents.send('bs:me', spot(x.me));
       if (x.show) return show();
       const n = S.button(x.press);
       if (!n) return;
