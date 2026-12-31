@@ -18,6 +18,8 @@ irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn-plus/main
 
 Then start NACHTBAHN as always. The mod is in it.
 
+**Do not drop a ZIP of this page on Settings, Mods.** The game answers with "Not taken in" and "The file name .gitattributes is not allowed", because "Source code (zip)" is only the source of this mod. Plus comes in with the command above. The ZIP for the game's mod page is the small mod: [better-nachtbahn-3.2.zip](https://github.com/Johotherealsudo/better-nachtbahn/releases/download/v3.2/better-nachtbahn-3.2.zip).
+
 ## Uninstall
 
 One click: Start menu, **Uninstall Better Nachtbahn**. It is also in the Windows list of installed apps. The game is then the original again, byte for byte. Your scores and settings stay, the SoundCloud login is deleted.
