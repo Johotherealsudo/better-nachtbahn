@@ -21,7 +21,7 @@ irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main/inst
 
 ## Install Better Nachtbahn Lite
 1. Download the file `better-nachtbahn-lite-...zip` here: <https://github.com/Johotherealsudo/better-nachtbahn-lite/releases/latest>. Do not unpack it.
-2. In the game open **Settings, Mods** and drop the ZIP on the page.
+2. In the game open **Settings, Mods, Your mods** and drop the ZIP on the page.
 3. Switch the mod on and click **Start modded**.
 4. Press **G** for all its settings.
 
@@ -49,11 +49,11 @@ In the modded game they do not. That is a rule of the game for all mods with cod
 
 ### How do I update?
 
-Big mod: Settings, Game, Better Nachtbahn, **Update the mod**. Lite: download the new ZIP and drop it on Settings, Mods again.
+Big mod: Settings, Game, Better Nachtbahn, **Update the mod**. Lite: download the new ZIP and drop it on Settings, Mods, Your mods again.
 
 ### How do I remove it?
 
-Big mod: Windows start menu, **Uninstall Better Nachtbahn**. Your scores and settings stay. Lite: Settings, Mods, **Remove**.
+Big mod: Windows start menu, **Uninstall Better Nachtbahn**. Your scores and settings stay. Lite: Settings, Mods, Your mods, **Remove**.
 
 ### How do I ride with friends?
 
@@ -99,7 +99,7 @@ The modded game only shows ZIP mods. Start the game normally, or put Lite in as 
 
 ### Everything is too strong or doubled in the modded game
 
-The old Better Nachtbahn is still there next to Lite. Remove the old one under Settings, Mods.
+The old Better Nachtbahn is still there next to Lite. Remove the old one under Settings, Mods, Your mods.
 
 ### Low FPS
 
