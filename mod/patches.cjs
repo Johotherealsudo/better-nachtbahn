@@ -166,6 +166,8 @@ const PATCHES = [
     find: 'vCl=vec4(position.x,s*1.6,p.w,',
     put: 'vCl=vec4(position.x,(s+nbS)*1.6,p.w,',
   },
+  { area: 'view', why: 'ride cam: slimmer sleeves, the wide lens makes them thick', find: 'vec3 P=C+F*(p.xyz*float(0.12));', put: 'vec3 P=C+F*(p.xyz*float(0.12)*vec3(vec2(1.-.32*nbArm*smoothstep(uCuff,uCuff+.04,s)),1.));' },
+  { area: 'view', why: 'ride cam: how the rider holds the arms', find: 'let i=this.g,a=R6,o=r.tuck??1', put: 'let i=this.g,a=NB.rd.limb(R6),o=r.tuck??1' },
   { area: 'view', why: 'ride cam: arm length, value', find: 'uSoft:{value:1}};for(let a of[0,1]){', put: 'uSoft:{value:1},nbArm:NB.rd.arm};for(let a of[0,1]){' },
   {
     area: 'view',

@@ -91,9 +91,14 @@ vec3 nbJack(vec3 c,vec3 r,float a,float y,float cuff){
   if(nbP.x>.5&&nbP.x<1.5)m=max(nbBand(d-.045,.02,fa),nbBand(d+.045,.02,fa));
   else if(nbP.x>1.5&&nbP.x<2.5)m=nbBand(fract(y/.05)-.5,.23,fy/.05);
   else if(nbP.x>2.5&&nbP.x<3.5){float q=n3(r*vec3(38.,38.,30.))*.65+n3(r*vec3(95.,95.,75.)+7.)*.35,s=n3(r*vec3(42.,42.,33.)+31.)*.65+n3(r*vec3(102.,102.,80.)+3.)*.35;c=mix(c,c*.32,smoothstep(.50,.53,s));m=smoothstep(.55,.58,q);}
-  else if(nbP.x>3.5)m=max(nbBand(d,.085,fa)*(1.-nbBand(abs(d)-.052,.009,fa)),nbBand(y-.066,.012,fy));
-  if(nbP.x>.5)m=max(m,smoothstep(cuff+fy,cuff-fy,y)*step(3.5,nbP.x));
-  c=mix(c,nbJ2,m);}
+  else if(nbP.x>3.5)m=max(nbBand(d,.034,fa),nbBand(abs(d)-.058,.008,fa));
+  c=mix(c,nbJ2,m);
+  if(nbP.y>.5){/* a leather suit: stretch cloth on the inside, a pad at the elbow, a dark cuff */
+   float k=smoothstep(.235-fa,.235+fa,abs(d));
+   float e=smoothstep(1.06,.98,length(vec2((y-.29)/.058,(abs(d)-.155)/.062)));
+   float q=.5+.5*cos(y*6.28319/.009),f=nbBand(y-cuff-.012,.016,fy);
+   c=mix(c,vec3(.016,.0165,.018)*(.75+.5*q*step(fy,.004)),max(max(k,e),f));
+   c*=1.-.55*nbBand(abs(d)-.235,.004,fa);}}
  return c;}
 vec3 nbGlove(vec3 c,vec3 p){if(nbG1.a<.5)return c;return mix(nbG1.rgb,nbG2,max(smoothstep(-.021,-.018,p.y),smoothstep(-.056,-.059,p.y)))*1.1;}
 `,

@@ -35,6 +35,15 @@
           (1 + (Math.max(1, (1 + 0.045 * c) / m) - 1) * Math.min(o, 1))
         );
       },
+      // from behind, arms stretched straight to the bar look like poles: here the shoulders are nearer and the elbows point out
+      pose: { sh: [0.04, -0.01, -0.02], way: [0.95, -0.3, 0.1], wrist: [0.6, 1] },
+      limb(a) {
+        const n = rd.arm.value * 2,
+          p = rd.pose;
+        if (!n) return a;
+        const mix = (x, y) => x.map((v, i) => v + (y[i] - v) * n);
+        return { ...a, sh: a.sh.map(x => x.map((v, i) => v + p.sh[i] * n)), way: p.way ? a.way.map(x => mix(x, p.way)) : a.way, wrist: p.wrist ? mix(a.wrist, p.wrist) : a.wrist };
+      },
       arm: { value: 0 }, // metres added to the upper arm: this camera sits behind the rider's eyes and would see the open end of the sleeve
       maxV: { value: 0.13 },
       lens: { value: 0 },
