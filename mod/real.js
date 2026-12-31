@@ -3,7 +3,7 @@
 // (ambient occlusion), the low sun with the long shadows of cars, rails and trees, light that streams past trees and lorries where the sun stands (shafts), and the soft glow of a real lens.
 (() => {
   const NB = window.NB;
-  const LEVEL = { real: [1, 0.45, 1, 1], extreme: [1.5, 0.9, 1.7, 1.45] }; // shade, shafts, lens, sun
+  const LEVEL = { real: [1.1, 0.5, 2, 1.25, 0.8, 0.6], extreme: [1.6, 0.9, 3.2, 1.6, 1.25, 1.1] }; // shade, shafts, lens, sun, mirror, colour
   const POS = `
 uniform sampler2D tD;uniform mat4 iP,iC;uniform float dk;
 // the bike has the first slice of the depth and a projection of its own
@@ -59,20 +59,23 @@ void main(){
     }
     // ground takes all the light that reaches it; what stands upright shows the side away from the sun, and leaves let some of it through
     float flat_=smoothstep(.5,.85,dot(N,U));
-    lit=mix(max(lit*(.75+.35*dot(N,L)),.5),lit,flat_);
+    lit=mix(max(lit*(.85+.3*dot(N,L)),.62),lit,flat_);
   }
-  gl_FragColor=vec4(clamp(1.-sum/6.*1.5,0.,1.),D,lit,1.);
+  // the bike and the rider: the low sun ahead lies on tank, screen edge, arms and gloves
+  float own=0.;
+  if(hasSun>0.&&P.w>.5){vec3 H=normalize(L-normalize(P.xyz));own=.55*max(dot(N,L),0.)+pow(max(dot(N,H),0.),14.);}
+  gl_FragColor=vec4(clamp(1.-sum/6.*1.5,0.,1.),D,lit,own);
 }`;
   const SMOOTH = `
 uniform sampler2D t;uniform vec2 px;
 void main(){
-  vec2 m=texture2D(t,v).rg,s=vec2(0.);float w=0.;
+  vec2 m=texture2D(t,v).rg;vec3 s=vec3(0.);float w=0.;
   for(int y=0;y<4;y++)for(int x=0;x<4;x++){
-    vec3 e=texture2D(t,v+(vec2(x,y)-1.5)*px).rgb;
+    vec4 e=texture2D(t,v+(vec2(x,y)-1.5)*px);
     float k=exp(-abs(e.g-m.g)/(.02*m.g+.02)*2.)+1e-4;
-    s+=e.rb*k;w+=k;
+    s+=e.rba*k;w+=k;
   }
-  gl_FragColor=vec4(s.x/w,m.g,s.y/w,1.);
+  gl_FragColor=vec4(s.x/w,m.g,s.y/w,s.z/w);
 }`;
   const SHAFT = `
 uniform sampler2D t;uniform vec2 sun;uniform float asp;${POS}
@@ -94,10 +97,27 @@ void main(){
 uniform sampler2D t;uniform vec2 px;
 void main(){vec3 s=vec3(0.);for(int y=0;y<4;y++)for(int x=0;x<4;x++)s+=min(max(texture2D(t,v+(vec2(x,y)-1.5)*px).rgb,0.),vec3(12.));gl_FragColor=vec4(s/16.,1.);}`;
   const MIX = `
-uniform sampler2D t,tA,tAO,tS,tG;uniform vec3 k,warm,L,U;uniform float show,sunK;${POS}
+uniform sampler2D t,tA,tAO,tS,tG;uniform vec3 k,warm,L,U;uniform float show,sunK,mir,look;uniform mat4 P_;${POS}
+// what the asphalt mirrors: walk along the mirrored look until something stands in the way, else the sky or the trees far behind it
+vec3 mirror(vec3 A,vec3 r){
+  for(int i=0;i<18;i++){
+    float k=(float(i)+1.)/18.,far=.4+110.*k*k*k;
+    vec3 q=A+r*far;
+    vec4 c=P_*vec4(q,1.);
+    if(c.w<=0.)break;
+    vec2 u=c.xy/c.w*.5+.5;
+    if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)break;
+    vec4 S=at(u);
+    if(S.w>.5)continue;
+    float behind=S.z-q.z;
+    if(behind>.05&&behind<.8+.3*far)return mix(textureLod(t,u,0.).rgb,textureLod(tG,u,0.).rgb,.45);
+  }
+  vec4 c=P_*vec4(r,0.);
+  return textureLod(tG,clamp(c.xy/max(c.w,1e-3)*.5+.5,.02,.98),0.).rgb;
+}
 void main(){
   vec4 c=texture2D(t,v);vec4 P=at(v);
-  vec3 ao=texture2D(tAO,v).rgb;
+  vec4 ao=texture2D(tAO,v);
   float D=-P.z,l=dot(c.rgb,vec3(.21,.72,.07));
   // lamps, screens and the far haze shine by themselves and take no shade
   float a=P.w>1.5?0.:k.x*(1.-smoothstep(1.,2.5,l))*(P.w>.5?.75:exp(-D/110.));
@@ -109,6 +129,12 @@ void main(){
   if(P.w<.5&&sunK>0.)c.rgb*=mix(vec3(1.),mix(vec3(.40,.47,.60),warm,ao.b),sunK*exp(-D/130.)*(1.-smoothstep(1.,2.5,l)));
   vec3 g=texture2D(tG,v).rgb;
   float gw=dot(g,vec3(.21,.72,.07));
+  if(mir>0.&&P.w<.5&&textureLod(tA,v,0.).a>.9975&&textureLod(tA,v,0.).a<.9993){
+    vec3 d=normalize(P.xyz);
+    float f=mir*(.05+.85*pow(1.-max(dot(-d,U),0.),3.2))*exp(-D/260.);
+    c.rgb=mix(c.rgb,min(mirror(P.xyz+U*.02,reflect(d,U)),vec3(3.))*clamp(l/(gw+.01),.6,1.3),min(f,.7));
+  }
+  if(P.w>.5&&P.w<1.5&&sunK>0.)c.rgb+=warm*sunK*ao.a*(.05+.9*min(c.rgb,vec3(1.)))*.55;
   // the low sun mirrors itself in the asphalt, stretched towards you and broken by the grain and the wheel tracks
   float ra=textureLod(tA,v,0.).a;
   if(sunK>0.&&P.w<.5&&ra>.9975&&ra<.9993){
@@ -117,9 +143,13 @@ void main(){
     c.rgb+=warm*sunK*ao.b*min(al/(3.1416*q*q)*F*.6,5.)*clamp(l/(gw+.01),.35,1.8)*exp(-D/400.);
   }
   // a little more depth between neighbouring surfaces, then the glow of the lens
-  if(P.w<1.5)c.rgb*=clamp(pow((l+.02)/(gw+.02),.10*k.z),.8,1.2);
+  if(P.w<1.5)c.rgb*=clamp(pow((l+.02)/(gw+.02),.10*k.z),.7,1.35);
+  else c.rgb*=clamp(pow((l+.02)/(gw+.02),.22*k.z),.75,1.3);
   c.rgb=mix(c.rgb,g,.045*k.z)+max(g-.8,0.)*.10*k.z;
   c.rgb+=texture2D(tS,v).rgb*k.y*(P.w>.5&&P.w<1.5?.10:P.w>1.5?.10:.04+.20*smoothstep(10.,200.,D));
+  // colour of a real camera: deeper darks, brighter lights, richer colours
+  float e=max(dot(c.rgb,vec3(.21,.72,.07)),1e-4);
+  c.rgb=max(mix(vec3(e),c.rgb,1.+.28*look),0.)*clamp(pow(e/.22,.24*look),.45,1.6);
   gl_FragColor=vec4(c.rgb,c.a);
 }`;
   let R = null;
@@ -155,7 +185,7 @@ void main(){
       mSmooth: m({ t: val(null), px: v2() }, SMOOTH),
       mShaft: m({ ...depth, t: val(null), sun: v2(), asp }, SHAFT),
       mSmall: m({ t: val(null), px: v2() }, SMALL),
-      mMix: m({ ...depth, L, U, tA: val(null), t: val(null), tAO: val(null), tS: val(null), tG: val(null), k: val(new Vec3()), warm: val(new Vec3()), show: val(0), sunK: val(0) }, MIX),
+      mMix: m({ ...depth, L, U, tA: val(null), t: val(null), tAO: val(null), tS: val(null), tG: val(null), k: val(new Vec3()), warm: val(new Vec3()), show: val(0), sunK: val(0), mir: val(0), look: val(0), P_: val(new mat()) }, MIX),
     };
   };
   NB.real = {
@@ -231,12 +261,15 @@ void main(){
       u.tAO.value = R.ao2.texture;
       u.tS.value = R.sh.texture;
       u.tG.value = R.g.texture;
-      u.k.value.set(night ? k[0] * 0.6 : k[0], ray, k[2]);
+      u.k.value.set(night ? k[0] * 0.35 : k[0], ray, night ? k[2] * 0.5 : k[2]);
       u.sunK.value = Math.min(1, power * 0.8 * k[3]);
       if (sky) {
         const m = Math.max(...sky.sun, 0.01);
         u.warm.value.set(...sky.sun.map(x => 1.3 + 0.6 * (x / m - 0.6)));
       } else u.warm.value.set(1.6, 1.24, 0.98);
+      u.mir.value = p.rain ? 0 : k[4];
+      u.look.value = night ? 0 : k[5];
+      u.P_.value.copy(cam.projectionMatrix);
       u.show.value = NB.real.show;
       pass(R.mMix, R.out);
       return R.out.texture;

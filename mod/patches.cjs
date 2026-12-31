@@ -293,6 +293,24 @@ const PATCHES = [
   },
   {
     area: 'menu',
+    why: 'Mod presets in Settings, Graphics',
+    find: '{k:`preset`,t:`pick`,n:`Preset`,',
+    put: 'NB.presets.row(),{k:`preset`,t:`pick`,n:`Preset`,',
+  },
+  {
+    area: 'menu',
+    why: 'a mod preset shows which one is on',
+    find: 'get(e){return e==`gentle`?',
+    put: 'get(e){return e==`nbPre`?NB.presets.now():e==`gentle`?',
+  },
+  {
+    area: 'menu',
+    why: 'a mod preset sets its values the way a changed option does',
+    find: 'set(e,t){if(e==`gl`)v_.set(t);',
+    put: 'set(e,t){if(e==`nbPre`)NB.presets.use(t,e=>this.onChange(e));else if(e==`gl`)v_.set(t);',
+  },
+  {
+    area: 'menu',
     why: 'Speed feel in Settings, Game, Riding',
     find: '{t:`head`,n:`Riding`},',
     put: '...NB.rd.rows(),{t:`head`,n:`Riding`},{k:`speedFeel`,t:`range`,lo:0,hi:1.5,st:.05,n:`Speed feel`,if:()=>!K.sfAdv,d:()=>`How fast the ride feels at high speed: wider view, more blur, wind and trembling. The bike is no faster. 0% is the original game.`},{k:`sfAdv`,t:`flag`,n:`Speed feel, advanced`,d:()=>`On replaces the Speed feel slider with one slider for every effect. Off brings the single slider back, your own values are kept.`},...[[`sfView`,`Wider view`,`How far the view opens up at speed. 100% adds up to 12 degrees.`],[`sfBlur`,`Speed blur`,`How much longer the picture smears at speed, on top of Motion blur in Graphics.`],[`sfEdge`,`Roadside blur`,`How strongly the road right beside the bike smears at speed.`],[`sfWind`,`Wind noise`,`How much louder the wind gets at speed: at 200% it can drown out the engine. You hear it only while riding.`],[`sfShake`,`Speed trembling`,`How much the view trembles at speed. Camera shake at 0% turns it off too.`]].map(([e,t,n])=>({k:e,t:`range`,lo:0,hi:2,st:.05,n:t,if:()=>K.sfAdv,d:()=>n+` 0% is the original game.`})),{k:`sfFrom`,t:`pick`,n:`Effects start at`,if:()=>K.sfAdv,o:()=>[0,50,80,100,130,160,200].filter(e=>e<K.sfFull).map(e=>[e,e+` km/h`]),d:()=>`Below this speed the ride looks and sounds like the original game.`},{k:`sfFull`,t:`pick`,n:`Full effect at`,if:()=>K.sfAdv,o:()=>[150,200,250,300,350].filter(e=>e>K.sfFrom).map(e=>[e,e+` km/h`]),d:()=>`From this speed on the effects are at full strength. Lower makes them come sooner.`},',
@@ -394,7 +412,7 @@ const PATCHES = [
     area: 'menu',
     why: 'More plants in Settings, Graphics',
     find: '{k:`tex`,t:`pick`,n:`Texture quality`,',
-    put: '{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`Soft shade in corners, under cars and between plants, light that streams past the trees, and the glow of a real lens.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
+    put: '{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
   },
   {
     area: 'menu',
@@ -516,7 +534,7 @@ const PATCHES = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbReal:`real`,nbGreen:`original`,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbGreen:`original`,rode:!1,' },
 ];
 // the file that holds the first values of the settings
 function patch(src, list = PATCHES) {
@@ -532,7 +550,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, INDEX, patch };
