@@ -15,7 +15,8 @@ let moved = 0,
   words = S.words(null),
   wanted = false, // F8 before the music part was there
   riding = false, // with friends
-  pressed = 0;
+  pressed = 0,
+  opened = 0;
 const pipe = '\\\\.\\pipe\\nbplus-' + randomBytes(16).toString('hex'),
   put = x => sock?.write(JSON.stringify(x) + '\n'),
   mine = e => win && !win.isDestroyed() && e.senderFrame && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith('app://game/modded.html'),
@@ -63,6 +64,11 @@ const server = net.createServer(c => {
     }),
   );
 });
+const show = x => {
+  start();
+  if (sock) put({ ...x, at: place() });
+  else wanted = true;
+};
 const start = () => {
   if (kid) return;
   kid = spawn(process.execPath, ['--nb-beside', '--nb-pipe=' + pipe, '--nb-dir=' + app.getPath('userData')], { stdio: 'ignore' });
@@ -80,6 +86,12 @@ ipcMain.on('nbp:press', (e, n) => {
   pressed = Date.now();
   put({ press: n });
 });
+// a mod may open the window, but only over the game the player looks at, not again and again, and the first clicks in there do not count
+ipcMain.on('nbp:open', (e, key) => {
+  if (!mine(e) || !win.isFocused() || Date.now() - opened < 1500) return;
+  opened = Date.now();
+  show({ open: S.fkey(key) });
+});
 // where the bike is, for the friends; nothing leaves while nobody rides along
 ipcMain.on('nbp:me', (e, x) => {
   if (!riding || !mine(e) || Date.now() - moved < 30) return;
@@ -93,13 +105,11 @@ app.on('browser-window-created', (_, w) => {
   win = w;
   for (const e of ['move', 'resize', 'enter-full-screen', 'leave-full-screen']) w.on(e, () => put({ at: place() }));
   for (const e of ['focus', 'blur']) w.on(e, () => put({ game: e == 'focus' }));
-  // heard before the page, so no mod can open or close the music window
+  // heard before the page, so no mod can take F8 away
   w.webContents.on('before-input-event', (e, i) => {
     if (i.type != 'keyDown' || i.code != 'F8') return;
     e.preventDefault();
-    start();
-    if (sock) put({ show: true, at: place() });
-    else wanted = true;
+    show({ show: true });
   });
 });
 app.whenReady().then(() => {

@@ -117,9 +117,10 @@ const back = () => {
   win?.hide();
   put({ back: true });
 };
+let closer = 'F8';
 const f8 = c =>
   c.on('before-input-event', (e, i) => {
-    if (i.type != 'keyDown' || i.code != 'F8') return;
+    if (i.type != 'keyDown' || (i.code != 'F8' && i.code != closer)) return;
     e.preventDefault();
     back();
   });
@@ -238,6 +239,14 @@ function show() {
   win.focus();
   hold();
 }
+// opened by a mod: never closed by it, and a click meant for the game does not land in here
+function soft(key) {
+  closer = S.fkey(key);
+  if (win?.isVisible()) return;
+  show();
+  win.setIgnoreMouseEvents(true);
+  setTimeout(() => win && !win.isDestroyed() && win.setIgnoreMouseEvents(false), 500);
+}
 const end = () => {
   if (over) return;
   over = true;
@@ -260,6 +269,7 @@ app.whenReady().then(() => {
       if ('game' in x) return watch(!!x.game);
       if (x.me) return win?.webContents.send('bs:me', spot(x.me));
       if (x.show) return show();
+      if (x.open) return soft(x.open);
       const n = S.button(x.press);
       if (!n) return;
       if (from == 'sp') spotify.tell(n == 'play' && songs.sp && !songs.sp.paused ? 'pause' : n);

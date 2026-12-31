@@ -58,7 +58,7 @@ Three things of the mod are gone, because the game has them now: the volume of r
 **Settings, Mods, Start modded** opens the game's own window for mods. This mod works together with it:
 
 1. Put the ZIP of [Better Nachtbahn Lite](https://github.com/Johotherealsudo/better-nachtbahn-lite) 3.2 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
-2. Press **Start modded**. **F8** opens a page over the game with **Music** (SoundCloud) and **Friends**. F8 again goes back to the ride. The Spotify app shows up by itself.
+2. Press **Start modded**. **Music, friends, lyrics** in the menu, or **F8**, opens a page over the game for them. Another key can be set in the mod menu (G) under Better Nachtbahn Lite. F8 again goes back to the ride. The Spotify app shows up by itself.
 3. **K** is the next song, **J** the one before, **I** pauses. On the controller: the cross and Y. Keys and the look of the phone are in the mod menu (G).
 
 **Friends** in this window: one hosts and sends the invite code, up to three others join. All of you need Better Nachtbahn and Better Nachtbahn Lite, and all press **Start modded**. You see each other on the road with your names, everybody has their own traffic, and **X** brings you to a friend. Shared traffic, races against friends and slipstream are only in the normal window.

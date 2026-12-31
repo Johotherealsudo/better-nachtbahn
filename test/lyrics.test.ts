@@ -103,3 +103,7 @@ test('the words that go into the modded window are checked', () => {
   expect(S.words({ title: 'a', text: 5, state: 'evil' })).toEqual({ title: 'a', artist: '', state: 'off', text: '' });
   expect(S.words(null)).toEqual({ title: '', artist: '', state: 'off', text: '' });
 });
+test('only an F key can close the F8 window besides F8', () => {
+  const S = require('../mod/song.cjs');
+  expect(['F9', 'F12', 'KeyW', 'F13', '', null, {}, 'F1x'].map(S.fkey)).toEqual(['F9', 'F12', 'F8', 'F8', 'F8', 'F8', 'F8', 'F8']);
+});

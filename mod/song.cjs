@@ -16,6 +16,8 @@ exports.words = x => ({
   state: ['asking', 'there', 'none', 'failed'].includes(x?.state) ? x.state : 'off',
   text: typeof x?.text == 'string' ? x.text.slice(0, 120000) : '',
 });
+// an F key that closes the window again; other keys are for typing in there
+exports.fkey = k => (/^F([1-9]|1[0-2])$/.test(k) ? k : 'F8');
 exports.button = n => (['next', 'prev', 'play'].includes(n) ? n : null);
 // one JSON word per line, in pieces as the pipe delivers them
 exports.lines = tell => {
