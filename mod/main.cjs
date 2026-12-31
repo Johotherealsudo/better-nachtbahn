@@ -1,7 +1,8 @@
 // Better Nachtbahn, desktop side: SoundCloud's website behind the mod's own music page, then the game's own main file.
 // Runs from resources/app, next to the game's own package, which the installer renamed to game.asar. The game's files are changed only in memory, while they are served.
 // The site gets no preload and no bridge. The mod reads its lists and presses its buttons, see site.cjs. It is seen only for signing in or when the player asks for it.
-// "Start modded" opens the game a second time, behind a wall for the code of strangers. Nothing of this mod goes in there: it would be a hole in that wall.
+// "Start modded" opens the game a second time, behind a wall for the code of strangers. That wall stays as it is; music plays beside it, see beside.cjs and door.cjs.
+if (process.argv.includes('--nb-beside')) return require('./beside.cjs');
 if (process.argv.includes('--modded')) {
   const { app } = require('electron'),
     path = require('path'),
@@ -9,16 +10,17 @@ if (process.argv.includes('--modded')) {
     info = require(path.join(game, 'package.json'));
   app.setVersion(info.version);
   app.setAppPath(game);
+  require('./wall.cjs');
   require(path.join(game, info.main));
   return;
 }
 const { app, BrowserWindow, clipboard, shell, WebContentsView, dialog, ipcMain, net, protocol, session } = require('electron'),
   hosts = require('./hosts.cjs'),
+  web = require('./web.cjs'),
   site = require('./site.cjs'),
   { createHash } = require('crypto'),
   fs = require('fs'),
   path = require('path');
-let isAd = null; // the ad blocker, loaded with the first opening of the menu
 const BASE = 'https://soundcloud.com',
   HOME = BASE + '/discover',
   SIZE = { width: 1280, height: 1500 }; // unseen it is tall, so it loads long lists
@@ -59,38 +61,8 @@ ipcMain.on('nb:vol', (e, k) => {
     loud();
   }
 });
-function guard(c) {
-  c.setWindowOpenHandler(({ url }) =>
-    hosts.popup(url)
-      ? {
-          action: 'allow',
-          overrideBrowserWindowOptions: {
-            width: 520,
-            height: 720,
-            autoHideMenuBar: true,
-            fullscreen: false,
-            webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
-          },
-        }
-      : { action: 'deny' },
-  );
-  c.on('will-navigate', e => {
-    if (!hosts.page(e.url)) e.preventDefault();
-  });
-  c.on('will-redirect', e => {
-    if (e.isMainFrame && !hosts.page(e.url)) e.preventDefault();
-  });
-  c.on('did-create-window', w => guard(w.webContents));
-}
 function open() {
-  const ses = session.fromPartition('persist:soundcloud'); // on disk, so the login stays
-  ses.setPermissionRequestHandler((_, __, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
-  if (!ses.listenerCount('will-download')) ses.on('will-download', e => e.preventDefault());
-  if (!isAd) {
-    isAd = require('./ads.cjs').load(fs.readFileSync(path.join(__dirname, 'ads.txt'), 'utf8'));
-    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: isAd(d) }));
-  }
+  const ses = web.session();
   const v = (view = new WebContentsView({
       webPreferences: {
         session: ses,
@@ -101,7 +73,8 @@ function open() {
       },
     })),
     c = v.webContents;
-  guard(c);
+  web.guard(c);
+  web.firstVisit(c);
   win.contentView.addChildView(v);
   unseen(true);
   c.on('before-input-event', (e, i) => {

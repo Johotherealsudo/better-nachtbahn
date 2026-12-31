@@ -3,7 +3,9 @@
 const HELP = `if(!window.__nbs){const q=(x,e=document)=>e&&e.querySelector(x),t=e=>e?(e.textContent||'').replace(/\\s+/g,' ').trim():'',own=e=>e?[...e.childNodes].filter(n=>n.nodeType==3).map(n=>n.data).join(' ').replace(/\\s+/g,' ').trim()||t(e):'',href=e=>{const h=e&&e.getAttribute('href')||'';return h[0]=='/'&&h[1]!='/'?h.split('?')[0]:''},
  img=e=>{for(const s of e?e.querySelectorAll('[style*="background-image"]'):[]){const m=/url\\("?([^")]+)/.exec(s.style.backgroundImage);if(m)return m[1]}return ''},
  clock=x=>{const m=/(-?)((?:\\d+:)?\\d{1,2}:\\d{2})\\s*$/.exec(x||'');return m?{left:!!m[1],s:m[2].split(':').reduce((a,b)=>a*60+ +b,0)}:null};
- window.__nbs={q,t,own,href,img,clock,n:0,on:(e,s)=>!!q(s+'.sc-button-selected',e),num:e=>e.dataset.nbi=e.dataset.nbi||++window.__nbs.n}}const S=__nbs,{q,t}=S;`;
+ window.__nbs={q,t,own,href,img,clock,n:0,on:(e,s)=>!!q(s+'.sc-button-selected',e),num:e=>e.dataset.nbi=e.dataset.nbi||++window.__nbs.n,
+ hit:async find=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),on=()=>!!find()?.classList.contains('sc-button-pause'),was=on(),stay=e=>e.preventDefault();if(!find())return false;
+  window.addEventListener('click',stay);try{for(let k=0;k<5;k++){for(const n of ['pointerover','mouseover','pointerdown','mousedown','pointerup','mouseup','click'])find()?.dispatchEvent(new (n[0]=='p'?PointerEvent:MouseEvent)(n,{bubbles:true,cancelable:true,view:window,button:0,detail:1}));for(let i=0;i<8;i++){await w(200);if(on()!=was)return true}}}finally{window.removeEventListener('click',stay)}return false}}}const S=__nbs,{q,t}=S;`;
 const run = body => `(()=>{${HELP}${body}})()`;
 exports.PLAYER =
   run(`const s=navigator.mediaSession,m=s&&s.metadata,b=q('.playControls__play'),link=q('.playbackSoundBadge__titleLink'),title=m&&m.title||link&&link.getAttribute('title')||'',
@@ -38,8 +40,14 @@ exports.go = p =>
 exports.more = run(
   `if(S.down)return false;S.down=true;return(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),end=document.documentElement.scrollHeight;for(let y=Math.max(0,scrollY-600);y<end;y+=900){scrollTo(0,y);await w(120)}scrollTo(0,end);S.down=false;return true})()`,
 );
-exports.play = id => run(`const e=q('[data-nbi="${id | 0}"]'),b=e&&q('.playButton',e);if(!b)return false;b.click();return true`);
-exports.playTop = run(`const b=q('#content .fullHero .playButton');if(!b)return false;b.click();return true`);
+// SoundCloud asks about cookies once, and plays nothing for a new guest until that is answered. The answer is no to all of them; true when it was given just now
+exports.refuse = run(
+  `return new Promise(done=>{let n=0;const i=setInterval(()=>{const b=q('#onetrust-reject-all-handler');if(b&&b.offsetParent){clearInterval(i);b.click();setTimeout(()=>done(true),900)}else if(++n>16){clearInterval(i);done(false)}},500)})`,
+);
+// a play button is a link without an address: until the website's code behind it has woken up, a click is lost and even loads the page anew.
+// S.hit stops that, tells the whole way of a mouse and clicks until the button has changed
+exports.play = id => run(`const e=q('[data-nbi="${id | 0}"]'),b=()=>e&&q('.playButton',e);return S.hit(b)`);
+exports.playTop = run(`return S.hit(()=>q('#content .fullHero .playButton'))`);
 const KEYS = {
   next: '.playControls__next',
   prev: '.playControls__prev',

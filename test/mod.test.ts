@@ -594,10 +594,29 @@ test('nothing the game has itself since 1.7: weather volume, hidden speed, own p
     all = PATCHES.map((p: any) => p.put).join('\n') + (await Promise.all(['ride', 'wear'].map(n => Bun.file(import.meta.dir + '/../mod/' + n + '.js').text()))).join('\n');
   expect(all).not.toMatch(/nbVeil|nbWPic|v\.rain|g\.rain/);
 });
-test('the window for mods of strangers gets nothing of this mod', async () => {
-  const s = await Bun.file(import.meta.dir + '/../mod/main.cjs').text(),
-    at = s.indexOf("process.argv.includes('--modded')");
+test('the window for mods of strangers gets a song and three buttons, nothing else', async () => {
+  const S = require('../mod/song.cjs'),
+    read = (n: string) => Bun.file(import.meta.dir + '/../mod/' + n).text(),
+    main = await read('main.cjs'),
+    at = main.indexOf("if (process.argv.includes('--modded'))"),
+    branch = main.slice(at, main.indexOf('return;', at));
   expect(at).toBeGreaterThan(0);
-  expect(at).toBeLessThan(s.indexOf('ipcMain'));
-  expect(at).toBeLessThan(s.indexOf("require('./"));
+  expect(at).toBeLessThan(main.indexOf('ipcMain.'));
+  expect(branch.match(/require\('\.\/[^']+'\)/g)).toEqual(["require('./wall.cjs')"]);
+  const door = await read('door.cjs');
+  expect(door.match(/i\.(send|on|invoke)\('[^']+'/g)).toEqual(["i.on('nbp:song'", "i.send('nbp:ask'", "i.send('nbp:press'"]);
+  expect((await read('wall.cjs')).match(/ipcMain\.\w+\('[^']+'/g)).toEqual(["ipcMain.on('nbp:ask'", "ipcMain.on('nbp:press'"]);
+  expect(['next', 'prev', 'play'].map(S.button)).toEqual(['next', 'prev', 'play']);
+  for (const bad of ['', 'like', 'https://x.y', 5, null, {}, ['next']]) expect(S.button(bad)).toBe(null);
+  // no address, no login, no other field gets through
+  expect(S.song({ title: 'A', artist: 'B', href: '/me/likes', user: 'me', pos: 3, dur: 'x', cover: 'https://i1.sndcdn.com/a.jpg' })).toEqual({ title: 'A', artist: 'B', paused: false, pos: 3, dur: 0, cover: '' });
+  expect(S.song({ title: 'A' })).not.toHaveProperty('cover');
+  expect(S.song({ title: 'x'.repeat(900), cover: 'data:image/png;base64,AAAA' })).toMatchObject({ title: 'x'.repeat(200), cover: 'data:image/png;base64,AAAA' });
+  expect(S.song({ title: 'A', cover: 'data:image/svg+xml;base64,AAAA' }).cover).toBe('');
+  for (const bad of [null, 'x', {}, { title: '' }]) expect(S.song(bad)).toBe(null);
+  const got: any[] = [],
+    f = S.lines((x: any) => got.push(x));
+  f('{"a":1}\n{"b"');
+  f(':2}\nnot json\n{"c":3}\n');
+  expect(got).toEqual([{ a: 1 }, { b: 2 }, { c: 3 }]);
 });

@@ -2,7 +2,7 @@
 
 An unofficial mod for [NACHTBAHN](https://motatodev.itch.io/nachtbahn) by MotatoDev, made for version 1.7.1 on Windows. It makes speed feel fast, brings SoundCloud and Spotify onto the phone on your handlebar and lets you ride online with up to 3 friends.
 
-This is the big version with an installer. Mods for the game's own mod loader have no internet, so music and online rides only work here. If you want neither, take the small one without an installer: [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn).
+This is the big version with an installer. It also brings music into the game's own window for mods, so ZIP mods by others and your songs run in the same ride. If you want no installer, take the small one: [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn).
 
 ![Riding with a song on the phone](docs/ride.jpg)
 
@@ -44,7 +44,15 @@ One click: Start menu, **Uninstall Better Nachtbahn**. It is also in the Windows
 
 Three things of the mod are gone, because the game has them now: the volume of rain and wet tyres (Settings, Audio, Weather), hiding the speed (Settings, Game, **Speedo blur**, also with the ride cam) and your own picture on hoodie and gloves (Settings, **Mods**; choose the outfit **Original** to see it). Your choice for the speed and your weather volume move over.
 
-**Start modded** in the game opens a second window without internet, for mods made with the game's own tools. Better Nachtbahn Plus stays out of that window, so mods like the small Better Nachtbahn still work there, but not in the same ride as this one.
+## Together with mods from ZIPs
+
+**Settings, Mods, Start modded** opens the game's own window for mods. Better Nachtbahn Plus works together with it since 4.1:
+
+1. Put the ZIP of the small [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn) 3.1 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
+2. Press **Start modded**. **F8** opens SoundCloud in a window of its own, F8 again goes back to the ride. The Spotify app shows up by itself.
+3. **K** is the next song, **J** the one before, **I** pauses. On the controller: the cross and Y. Keys and the look of the phone are in the mod menu (G).
+
+Online rides stay in the normal window. In the window for mods they would give code of strangers a way out to the internet.
 
 ## Computer riders
 
@@ -93,6 +101,10 @@ There is no game server. The host's PC runs the ride and the others connect stra
 The installer puts the folder `mod` into the game as `resources\app`, renames the game's `app.asar` to `game.asar` and flips three of [Electron's switches](https://www.electronjs.org/docs/latest/tutorial/fuses) in `NACHTBAHN.exe`: load that folder, allow it, and encrypt cookies. The content of the game's package is never changed. The mod changes the code in memory while the game starts, see [patches.cjs](mod/patches.cjs). The skies are painted by a shader, see [sky.js](mod/sky.js). Multiplayer is WebRTC, see [mp.js](mod/mp.js) and [signal.cjs](mod/signal.cjs). This repository holds no game files.
 
 SoundCloud's website runs in its own sandbox, unseen behind the music page. The mod reads its lists and what is playing, presses its buttons and scales its volume, see [site.cjs](mod/site.cjs). It uses no key and no login of its own and never sees your password. For Spotify the mod asks Windows what is playing, through the same media controls as on the lock screen, see [spotify.ps1](mod/spotify.ps1). It never talks to Spotify's servers. When SoundCloud changes its website a list may stay empty until the mod is updated; **SoundCloud website** on the page always opens the original.
+
+The game's window for mods has no internet, and the mod leaves every lock of it as it is. The music there runs in a second program beside it, see [beside.cjs](mod/beside.cjs). The two talk over a pipe on your PC. A mod can read title, artist, time and cover of the song and press next, previous and pause, nothing else, see [door.cjs](mod/door.cjs) and [song.cjs](mod/song.cjs).
+
+On the first visit the mod answers SoundCloud's cookie question with Reject all, because nothing plays before it is answered.
 
 The ad blocker is a few lines of code, see [ads.cjs](mod/ads.cjs), and a list of addresses, see [ads.txt](mod/ads.txt). Every file of the mod is readable text, nothing is compiled.
 
