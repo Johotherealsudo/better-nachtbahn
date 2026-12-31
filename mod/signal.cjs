@@ -28,7 +28,7 @@ function unseal(key, text) {
   }
 }
 
-// one meeting place, open while hosting or while joining. tell(kind, data): 'offer' {cid, sdp}, 'answer' {sdp}
+// one meeting place, open while hosting or while joining. tell(kind, data): 'met' {} (a tracker is reached), 'offer' {cid, sdp}, 'answer' {sdp}
 function meet(code, tell) {
   const key = keyOf(code),
     topic = topicOf(key),
@@ -48,20 +48,15 @@ function meet(code, tell) {
   const put = (ws, x) => {
     if (ws.readyState == 1) ws.send(JSON.stringify({ action: 'announce', info_hash: topic, peer_id: me, ...x }));
   };
-  // a guest sends its hello to everyone at this meeting place; only the host answers
-  const hello = ws =>
-    put(ws, {
-      numwant: offer ? 6 : 0,
-      uploaded: 0,
-      downloaded: 0,
-      left: 1,
-      offers: offer
-        ? Array.from({ length: 6 }, () => ({
-            offer_id: randomBytes(10).toString('hex'),
-            offer: { type: 'offer', sdp: seal(key, offer) },
-          }))
-        : [],
-    });
+  // a guest sends its hello to everyone at this meeting place; only the host answers.
+  // Six hellos in as many messages as needed: a tracker hangs up when a message has more than 16 KB
+  const hello = ws => {
+    const say = offers => put(ws, { numwant: offers.length, uploaded: 0, downloaded: 0, left: 1, offers });
+    if (!offer) return say([]);
+    const one = () => ({ offer_id: randomBytes(10).toString('hex'), offer: { type: 'offer', sdp: seal(key, offer) } }),
+      fit = Math.max(1, Math.min(6, Math.floor(14000 / (JSON.stringify(one()).length + 1))));
+    for (let n = 6; n > 0; n -= fit) say(Array.from({ length: Math.min(fit, n) }, one));
+  };
   function dial(url, wait = 2000) {
     let ws;
     try {
@@ -72,6 +67,7 @@ function meet(code, tell) {
     socks.set(url, ws);
     ws.onopen = () => {
       wait = 2000;
+      tell('met', {});
       hello(ws);
     };
     ws.onmessage = e => {

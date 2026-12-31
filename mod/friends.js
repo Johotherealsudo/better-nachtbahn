@@ -36,9 +36,17 @@
   const gathered = pc =>
     new Promise(r => {
       if (pc.iceGatheringState == 'complete') return r();
-      setTimeout(r, 2500);
+      // without an address seen from outside only PCs in the same house can meet: then it gets more time
+      setTimeout(() => (/ typ srflx/.test(pc.localDescription?.sdp) ? r() : setTimeout(r, 4000)), 2500);
       pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState == 'complete' && r());
     });
+  // why there was no way to the host, as exactly as it can be known
+  const noWay = p =>
+    p.found
+      ? 'Found your friend, but your two networks do not let the PCs connect directly. It can work if one of you uses another network.'
+      : p.met
+        ? 'Nobody answered to this code. Is it the newest code, is your friend still hosting, and do you both have the newest version of the mod?'
+        : 'The meeting servers cannot be reached. A virus scanner, a firewall or your network may block them.';
   // one connection: 'sure' for what must arrive, 'quick' for places
   function way(mine, open) {
     const pc = new RTCPeerConnection(ICE),
@@ -124,7 +132,11 @@
       shut();
     };
     ways.set(cid, p);
-    setTimeout(() => p.id || p.close(), 25000);
+    setTimeout(() => {
+      if (p.id || ways.get(cid) !== p) return;
+      p.close();
+      draw('A friend with your code was here, but your two networks do not let the PCs connect directly.');
+    }, 25000);
     try {
       await p.pc.setRemoteDescription({ type: 'offer', sdp });
       await p.pc.setLocalDescription(await p.pc.createAnswer());
@@ -139,11 +151,12 @@
     const c = $('join').value.toUpperCase().replace(/[\s-]/g, '');
     if (c.length != 8) return draw('An invite code has 8 letters and digits.');
     leave('Looking for your friend…');
-    const FAIL = 'No connection. Check the code, and that your friend is still hosting. Some networks, like mobile data, do not allow direct connections.';
+    let was = false;
     const mine = (room = new Room(name(), false, (what, why) => {
       if (room !== mine) return;
-      if (what == 'end') return leave(why || FAIL);
+      if (what == 'end') return leave(why || (was ? 'The connection to the host has ended.' : noWay(p)));
       if (what == 'in') {
+        was = true;
         trying = null;
         api.mp({ op: 'stop' });
       }
@@ -157,18 +170,23 @@
     draw();
     p.take(p.pc.createDataChannel('sure'));
     p.take(p.pc.createDataChannel('quick', { ordered: false, maxRetransmits: 0 }));
-    setTimeout(() => trying === p && leave(FAIL), 35000);
+    setTimeout(() => trying === p && leave(noWay(p)), 35000);
     try {
       await p.pc.setLocalDescription(await p.pc.createOffer());
       await gathered(p.pc);
       if (trying === p && !(await api.mp({ op: 'join', code: c, cid, sdp: p.pc.localDescription.sdp })) && trying === p) leave('This is not a valid invite code.');
     } catch {
-      if (trying === p) leave(FAIL);
+      if (trying === p) leave(noWay(p));
     }
   }
   api.on((k, d) => {
     if (k == 'offer') offered(d);
-    else if (k == 'answer' && trying) trying.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(() => {});
+    else if (k == 'met' && trying) trying.met = true;
+    else if (k == 'answer' && trying?.pc.signalingState == 'have-local-offer') {
+      trying.found = true;
+      draw('Found your friend. Connecting…');
+      trying.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(() => {});
+    }
     else if (k == 'me' && room) room.me = d;
     else if (k == 'tab') for (const t of ['music', 'friends']) $(t).classList.toggle('on', t == d);
   });

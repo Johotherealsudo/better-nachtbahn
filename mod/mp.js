@@ -768,7 +768,11 @@
   const gathered = pc =>
     new Promise(r => {
       if (pc.iceGatheringState == 'complete') return r();
-      const t = setTimeout(r, 2500);
+      let t = setTimeout(() => {
+        // without an address seen from outside only PCs in the same house can meet: then it gets more time
+        if (/ typ srflx/.test(pc.localDescription?.sdp)) r();
+        else t = setTimeout(r, 4000);
+      }, 2500);
       pc.addEventListener('icegatheringstatechange', () => {
         if (pc.iceGatheringState == 'complete') {
           clearTimeout(t);
@@ -776,6 +780,13 @@
         }
       });
     });
+  // why there was no way to the host, as exactly as it can be known
+  const noWay = p =>
+    p.found
+      ? 'Found your friend, but your two networks do not let the PCs connect directly. It can work if one of you uses another network.'
+      : p.met
+        ? 'Nobody answered to this code. Is it the newest code, is your friend still hosting, and do you both have the newest version of the mod?'
+        : 'The meeting servers cannot be reached. A virus scanner, a firewall or your network may block them.';
   // both ends of one connection: 'sure' for what must arrive, 'quick' for positions
   function wire(p, take, gone) {
     const pc = p.pc;
@@ -869,7 +880,10 @@
       roster();
     });
     setTimeout(() => {
-      if (!p.id) p.gone();
+      if (p.id || peers.get(cid) !== p) return;
+      state = 'A friend with your code was here, but your two networks do not let the PCs connect directly.';
+      p.gone();
+      draw();
     }, 25000);
     try {
       await p.pc.setRemoteDescription({ type: 'offer', sdp });
@@ -906,7 +920,7 @@
         p.said ||
         (inside
           ? 'The connection to the host has ended.'
-          : 'No connection. Check the code, and that your friend is still hosting. Some networks, like mobile data, do not allow direct connections.');
+          : noWay(p));
       if (inside) {
         stop();
         toast(why);
@@ -1760,8 +1774,13 @@
     addEventListener('beforeunload', leave);
     api?.onMp(m => {
       if (m.k == 'offer') takeOffer(m.cid, m.sdp);
-      else if (m.k == 'answer' && trying?.pc.signalingState == 'have-local-offer')
+      else if (m.k == 'met' && trying) trying.met = true;
+      else if (m.k == 'answer' && trying?.pc.signalingState == 'have-local-offer') {
+        trying.found = true;
+        state = 'Found your friend. Connecting…';
+        draw();
         trying.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
+      }
     });
   }
   document.readyState == 'loading' ? addEventListener('DOMContentLoaded', build) : build();
