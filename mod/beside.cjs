@@ -72,7 +72,8 @@ const BAR = 56,
       `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><style>body{margin:0;height:${BAR}px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#090c10;color:#fff;font:600 22px "Segoe UI",sans-serif;box-sizing:border-box;user-select:none}a{padding:8px 18px;border-radius:4px;background:#1f2831;color:#fff;font-size:17px;text-decoration:none}a:hover,a:focus{background:#2f3b47;outline:none}</style>Music<a href="${BACK}" draggable="false">Return to game (F8)</a>`,
     );
 let at = { x: 100, y: 100, width: 1280, height: 800 },
-  had = false, // the focus, since it was opened
+  game = true, // the game has the focus
+  low = null,
   over = false;
 const lay = () => {
   if (!win || win.isDestroyed()) return;
@@ -132,22 +133,38 @@ function open() {
     e.preventDefault(); // the music plays on
     back();
   });
-  // over the game only while somebody uses it: another program comes to the front as always
-  win.on('focus', () => {
-    had = true;
-    win.setAlwaysOnTop(true);
-  });
-  win.on('blur', () => win.setAlwaysOnTop(false));
+  win.on('focus', raise);
+  win.on('blur', lower);
+  c.on('did-create-window', w => w.setAlwaysOnTop(true, 'screen-saver')); // the login of Google and others
   c.loadURL('https://soundcloud.com/discover').catch(() => {});
   setInterval(read, 1000);
 }
+// The game may fill the screen, so the music has to lie above everything while one of the two is in use. For another program it steps back.
+function raise() {
+  clearTimeout(low);
+  win.setAlwaysOnTop(true, 'screen-saver');
+}
+function lower() {
+  clearTimeout(low);
+  low = setTimeout(() => {
+    if (win.isVisible() && !win.isFocused() && !game) win.setAlwaysOnTop(false);
+  }, 400);
+}
+const watch = on => {
+  game = on;
+  if (!win?.isVisible()) return;
+  if (!on) return lower();
+  raise();
+  win.focus();
+  view.webContents.focus();
+};
 function show() {
   if (!win) open();
-  else if (win.isVisible() && (win.isFocused() || !had)) return back();
-  had = false;
+  else if (win.isVisible()) return back();
   lay();
-  win.setAlwaysOnTop(true);
+  raise();
   win.show();
+  win.moveTop();
   win.focus();
   view.webContents.focus();
 }
@@ -170,6 +187,7 @@ app.whenReady().then(() => {
     'data',
     S.lines(x => {
       if (x.at) place(x.at);
+      if ('game' in x) return watch(!!x.game);
       if (x.show) return show();
       const n = S.button(x.press);
       if (!n) return;

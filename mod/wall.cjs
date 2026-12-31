@@ -62,6 +62,7 @@ app.on('browser-window-created', (_, w) => {
   if (win) return;
   win = w;
   for (const e of ['move', 'resize', 'enter-full-screen', 'leave-full-screen']) w.on(e, () => put({ at: place() }));
+  for (const e of ['focus', 'blur']) w.on(e, () => put({ game: e == 'focus' }));
   // heard before the page, so no mod can open or close the music window
   w.webContents.on('before-input-event', (e, i) => {
     if (i.type != 'keyDown' || i.code != 'F8') return;
