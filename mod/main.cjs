@@ -350,7 +350,7 @@ async function change(answer) {
     ];
   for (const [f, text] of out) served.set(f, text);
   served.set('/', served.get('/index.html'));
-  for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'mp.js'])
+  for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'gothic.js', 'lyrics.js', 'mp.js'])
     served.set('/' + f, fs.readFileSync(path.join(__dirname, f), 'utf8'));
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }
@@ -402,6 +402,8 @@ protocol.handle = (scheme, answer) =>
           return new Response(text, { headers });
         },
   );
+const words = require('./lyrics.cjs')(net);
+ipcMain.handle('nb:lyr', (e, title, artist, dur) => (isGame(e) ? words(title, artist, dur) : null));
 ipcMain.handle('nb:up', (e, d) =>
   !isGame(e) ? null : d == 'look' ? up.look(true) : d == 'quiet' ? up.look(false) : d == 'go' ? up.go() : up.get(),
 );

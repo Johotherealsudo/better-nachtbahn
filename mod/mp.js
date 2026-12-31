@@ -1187,6 +1187,7 @@
   // once per picture: moves the others and the name tags. o: the camera's place in the world, me: the player's bike
   mp.frame = (o, me, cam, hidden) => {
     const t = (seen = now());
+    NB.lyr?.frame(o, me, hidden);
     if (!mp.on) return tagsOff(0);
     spots.length = 0;
     for (const r of mp.riders) r.tick(t);

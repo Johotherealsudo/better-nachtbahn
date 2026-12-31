@@ -10,7 +10,8 @@ const HELP = `if(!window.__nbs){const q=(x,e=document)=>e&&e.querySelector(x),t=
 const run = body => `(()=>{${HELP}${body}})()`;
 exports.PLAYER =
   run(`const s=navigator.mediaSession,m=s&&s.metadata,b=q('.playControls__play'),link=q('.playbackSoundBadge__titleLink'),title=m&&m.title||link&&link.getAttribute('title')||'',
- a=S.clock(t(q('.playbackTimeline__timePassed'))),d=S.clock(t(q('.playbackTimeline__duration'))),pos=a?a.s:0,has=(x,c)=>!!(q(x)&&q(x).classList.contains(c)),r=q('.repeatControl');
+ a=S.clock(t(q('.playbackTimeline__timePassed'))),d=S.clock(t(q('.playbackTimeline__duration'))),bar=q('.playControls'),pos=a?a.s+(S.beat&&S.beat.s==a.s&&b?.classList.contains('playing')?Math.min(1.2,(Date.now()-S.beat.at)/1000):0):0,has=(x,c)=>!!(q(x)&&q(x).classList.contains(c)),r=q('.repeatControl');
+ if(bar&&S.bar!=bar){S.bar=bar;S.beat=null;new MutationObserver(()=>{const c=S.clock(t(q('.playbackTimeline__timePassed')));if(c&&c.s!=S.beat?.s)S.beat={s:c.s,at:Date.now()}}).observe(bar,{subtree:true,childList:true,characterData:true})}
  return{title,artist:m&&m.artist||q('.playbackSoundBadge__lightLink')?.getAttribute('title')||'',cover:m&&m.artwork&&m.artwork.length?m.artwork[m.artwork.length-1].src:S.img(q('.playbackSoundBadge')),
  paused:b?!b.classList.contains('playing'):s?.playbackState!='playing',href:S.href(link),pos,dur:d?d.left?pos+d.s:d.s:0,liked:has('.playbackSoundBadge .sc-button-like','sc-button-selected'),shuffle:has('.shuffleControl','m-shuffling'),
  repeat:r?r.classList.contains('m-one')?'one':r.classList.contains('m-all')?'all':'':'',user:q('.header__loginMenu')?false:q('.header')&&q('#content')?.firstElementChild?true:null}`);

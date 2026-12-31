@@ -350,6 +350,7 @@
         }
       : null;
     const now = NB.now;
+    NB.nowAt = performance.now();
     const a = (now && x.cover) || '';
     if (a != NB.art) {
       NB.art = a;

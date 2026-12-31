@@ -274,6 +274,12 @@ const PATCHES = [
   },
   {
     area: 'view',
+    why: 'lyrics on the road: sharp letters after the motion blur, before the glow',
+    find: 's.render(a.scene,t),s.autoClear=h,this.mBright',
+    put: 's.render(a.scene,t),s.autoClear=h,NB.lyr.draw(this,p,t),this.mBright',
+  },
+  {
+    area: 'view',
     why: 'Real light: the dry road is marked too, as the wet one is',
     find: 'gl_FragColor.a=1.-.0075*wet_*pv;',
     put: 'gl_FragColor.a=1.-.0075*wet_*pv;\n#else\ngl_FragColor.a=1.-.0015*pv;',
@@ -424,13 +430,13 @@ const PATCHES = [
     area: 'menu',
     why: 'More plants in Settings, Graphics',
     find: '{k:`tex`,t:`pick`,n:`Texture quality`,',
-    put: 'NB.cam.row(),{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
+    put: 'NB.cam.row(),{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},...NB.lyr.rows(),{k:`tex`,t:`pick`,n:`Texture quality`,',
   },
   {
     area: 'menu',
     why: 'Reset to default on the Graphics page resets Foliage',
     find: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];',
-    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbCam=`off`;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
+    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbCam=`off`;K.nbLyr=`off`;K.nbLyrT=0;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
   },
   {
     area: 'menu',
@@ -606,7 +612,7 @@ const PATCHES = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,nbLyr:`off`,nbLyrT:0,rode:!1,' },
 ];
 // the file that holds the first values of the settings
 function patch(src, list = PATCHES) {
@@ -622,7 +628,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, INDEX, patch };

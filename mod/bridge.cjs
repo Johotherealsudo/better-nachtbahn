@@ -5,6 +5,7 @@ if (location.href.startsWith('app://game/'))
     place: r => i.send('nb:place', r && { x: +r.x, y: +r.y, width: +r.width, height: +r.height }),
     nav: n => i.send('nb:nav', String(n)),
     sc: m => i.invoke('nb:sc', m),
+    lyr: (title, artist, dur) => i.invoke('nb:lyr', String(title), String(artist), +dur),
     vol: k => i.send('nb:vol', +k),
     mp: m => i.invoke('nb:mp', m),
     onMp: f => {
