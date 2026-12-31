@@ -2,14 +2,18 @@
 #   irm https://raw.githubusercontent.com/Johotherealsudo/better-nachtbahn/main/install.ps1 | iex
 # What it does: puts the mod into <game>\resources\app, renames the game's app.asar to game.asar next to it, and flips
 # three switches (3 bytes) inside NACHTBAHN.exe, so the game loads that folder. uninstall.ps1 undoes all of it.
-# The game is found by itself, installed or unpacked from the ZIP into Downloads, Desktop or Documents; another place can be given with $env:NACHTBAHN_PATH.
+# The game is found by itself, installed or unpacked from the ZIP into Downloads, Desktop or Documents. Anywhere else: start the game when
+# this asks for it, so it can see the folder, or name the folder before with $env:NACHTBAHN_PATH.
 & {
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
   $repo = 'Johotherealsudo/better-nachtbahn'; $temp = $null
   try {
     # ---- find the game ----
-    $places = @($env:NACHTBAHN_PATH)
-    if (-not $env:NACHTBAHN_PATH -and -not $env:NACHTBAHN_MOD_TEST_FOLDER) {
+    # a folder given by hand may stand in quotes, be the path of NACHTBAHN.exe itself, or a folder round the one of the game
+    $given = "$env:NACHTBAHN_PATH".Trim().Trim('"').TrimEnd('\'); if ($given -like '*.exe') { $given = Split-Path $given }
+    $places = @($given)
+    if ($given) { $places += @(Get-ChildItem -LiteralPath $given -Filter NACHTBAHN.exe -File -Recurse -Depth 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.DirectoryName }) }
+    if (-not $given -and -not $env:NACHTBAHN_MOD_TEST_FOLDER) {
       foreach ($k in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*') {
         Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'NACHTBAHN*' -and $_.PSChildName -ne 'NachtbahnMod' -and $_.UninstallString } |
           ForEach-Object { if ($_.UninstallString -match '^"?([^"]+)\\[^\\"]+\.exe') { $places += $Matches[1] } }
@@ -19,10 +23,13 @@
     }
     $isGame = { $_ -and (Test-Path -LiteralPath "$_\NACHTBAHN.exe") -and ((Test-Path -LiteralPath "$_\resources\app.asar") -or (Test-Path -LiteralPath "$_\resources\game.asar")) }
     $game = $places | Where-Object $isGame | Select-Object -First 1
+    # where an open game sits. In a test only a game inside the test's own folder counts
+    $running = { Get-Process NACHTBAHN -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (-not $env:NACHTBAHN_MOD_TEST_FOLDER -or ($env:NACHTBAHN_MOD_TEST_OPEN -and $_.Path.StartsWith("$env:NACHTBAHN_MOD_TEST_OPEN\"))) } | ForEach-Object { Split-Path $_.Path } }
+    if ($given -and -not $game) { throw "There is no NACHTBAHN.exe with its resources folder in $given. Give the folder that holds NACHTBAHN.exe." }
     $zip = $null
-    if (-not $game -and -not $env:NACHTBAHN_PATH) {
+    if (-not $game) {
       # not installed, so probably unpacked from the ZIP: the open game shows where, else the usual folders are searched, the newest first
-      $places = @(Get-Process NACHTBAHN -ErrorAction SilentlyContinue | Where-Object { $_.Path -and -not $env:NACHTBAHN_MOD_TEST_FOLDER } | ForEach-Object { Split-Path $_.Path })
+      $places = @(& $running)
       $folders = if ($env:NACHTBAHN_MOD_TEST_FOLDER) { @($env:NACHTBAHN_MOD_TEST_FOLDER) } else {
         @((New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path, [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'))
       }
@@ -31,11 +38,25 @@
       $game = $places | Where-Object $isGame | Select-Object -First 1
       if (-not $game) { $zip = $folders | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'nachtbahn*windows*.zip' -File -ErrorAction SilentlyContinue } | Select-Object -First 1 }
     }
-    if ($zip) { throw "The game is still packed. Right click on $($zip.FullName), choose Extract All, then run this again." }
-    if (-not $game) { throw 'NACHTBAHN was not found. Install it or unpack its ZIP in Downloads first, or set $env:NACHTBAHN_PATH to its folder, then run this again.' }
+    if (-not $game) {
+      # it can be anywhere: the player starts it, then its folder is known
+      Write-Host 'NACHTBAHN is not in the usual folders.' -ForegroundColor Yellow
+      if ($zip) { Write-Host "Is it still packed? Right click on $($zip.FullName) and choose Extract All." }
+      Write-Host 'Start the game now, as you always do. This window sees where it is and goes on by itself.' -ForegroundColor Yellow
+      $until = (Get-Date).AddSeconds($(if ($env:NACHTBAHN_MOD_TEST_WAIT) { [int]$env:NACHTBAHN_MOD_TEST_WAIT } else { 300 }))
+      while (-not $game -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500; $game = @(& $running) | Where-Object $isGame | Select-Object -First 1 }
+    }
+    if (-not $game) { throw 'NACHTBAHN was not found. Run this again and start the game when it asks for it.' }
     $game = (Resolve-Path -LiteralPath $game).ProviderPath; $exe = "$game\NACHTBAHN.exe"; $app = "$game\resources\app"
     Write-Host "Game: $game"
-    if (Get-Process NACHTBAHN -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) { throw 'NACHTBAHN is running. Close it and run this again.' }
+    $isOpen = { @(Get-Process NACHTBAHN -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count }
+    if (& $isOpen) {
+      Write-Host 'Found it. Now close NACHTBAHN, then this goes on by itself.' -ForegroundColor Yellow
+      $until = (Get-Date).AddSeconds($(if ($env:NACHTBAHN_MOD_TEST_WAIT) { [int]$env:NACHTBAHN_MOD_TEST_WAIT } else { 300 }))
+      while ((& $isOpen) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
+      if (& $isOpen) { throw 'NACHTBAHN is still open. Close it and run this again.' }
+      Start-Sleep -Seconds 1
+    }
     if ((Test-Path -LiteralPath $app) -and -not (Test-Path -LiteralPath "$app\original.json")) { throw "$app exists and is not from this mod." }
 
     # ---- get the mod ----
