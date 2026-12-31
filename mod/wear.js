@@ -113,32 +113,17 @@ vec3 nbGlove(vec3 c,vec3 p){if(nbG1.a<.5)return c;return mix(nbG1.rgb,nbG2,max(s
       const l = Object.keys(FIT);
       return wear.code(l[Math.floor(Math.random() * l.length)]);
     },
-    // paints another rider. Its body is the last part of the model: back, helmet, visor, arms, gloves, legs, boots
+    // paints a rider seen from outside (figure.js): jacket, gloves, trousers
     body(g, code) {
+      const r = g.userData.nbRider;
+      if (!r) return;
       const at = g.attributes.color,
         d = g.userData,
-        base = d.base?.c || (d.nbBase ||= at.array.slice());
-      if (!d.nbRuns) {
-        const same = (i, j) => [0, 1, 2].every(k => Math.abs(base[i * 3 + k] - base[j * 3 + k]) < 2e-4),
-          is = (i, c) => c.every((v, k) => Math.abs(base[i * 3 + k] - v) < 2e-4),
-          runs = [];
-        let h = 0;
-        while (h < at.count && !is(h, [0.016, 0.019, 0.025])) h++;
-        for (let i = h; i < at.count; ) {
-          let j = i;
-          while (j < at.count && same(i, j)) j++;
-          runs.push([i, j]);
-          i = j;
-        }
-        let b = h;
-        // back and collar have 814 points, measured in the game
-        while (b > 0 && h - b < 814 && same(b - 1, h - 1)) b--;
-        d.nbRuns = runs.length >= 6 ? [[[b, h], runs[2]], [runs[3]], [runs[4]]] : [];
-      }
-      const c = wear.check(code);
-      d.nbRuns.forEach((l, p) => {
-        const q = c && lin('#' + [...c.slice(p * 3, p * 3 + 3)].map(x => x + x).join(''));
-        for (const [a, b] of l) for (let i = a * 3; i < b * 3; i++) at.array[i] = q ? q[i % 3] : base[i];
+        base = d.base?.c || (d.nbBase ||= at.array.slice()),
+        c = wear.check(code),
+        q = [0, 1, 2].map(p => c && lin('#' + [...c.slice(p * 3, p * 3 + 3)].map(x => x + x).join('')));
+      r.part.forEach((p, i) => {
+        if (p < 3) for (let k = 0, o = (r.from + i) * 3; k < 3; k++) at.array[o + k] = q[p] ? q[p][k] : base[o + k];
       });
       at.needsUpdate = true;
     },

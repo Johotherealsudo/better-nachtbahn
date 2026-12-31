@@ -26,7 +26,8 @@
       () => `<div id="nbcred"><p class="t">Better Nachtbahn</p><p>Version ${NB.version || ''}, an unofficial mod by Johotherealsudo. Free on github.com/Johotherealsudo/better-nachtbahn, the mod's own code under the MIT licence.</p>
       <h3>The game</h3><p>NACHTBAHN is made by MotatoDev and belongs to MotatoDev: motatodev.itch.io/nachtbahn. Without it there would be nothing to make better. MotatoDev has nothing to do with this mod.</p>
       <h3>New in the mod</h3><p>Speed feel, dusk and night skies, SoundCloud and Spotify on the phone, multiplayer for four and the computer riders.</p>
-      <h3>Parts by others</h3><p>The addresses the ad blocker knows: EasyList, EasyPrivacy and EasyList Germany by The EasyList authors (easylist.to), Creative Commons Attribution-ShareAlike 3.0.</p>
+      <h3>Parts by others</h3><p>The body of the rider seen from outside: Microsoft Rocketbox by Microsoft, MIT licence (figure-license.txt), changed for this mod.</p>
+      <p>The addresses the ad blocker knows: EasyList, EasyPrivacy and EasyList Germany by The EasyList authors (easylist.to), Creative Commons Attribution-ShareAlike 3.0.</p>
       <p>Music comes from SoundCloud or from the player's own Spotify app. Both belong to their owners and have nothing to do with this mod. The songs belong to their artists.</p></div><h3 class="nbgame">The game's own credits</h3>`,
     // the update button, in Settings, Game and, when there is something new, in the main menu
     up: { state: 'idle' },

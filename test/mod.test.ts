@@ -7,6 +7,7 @@ await import('../mod/nb.js');
 await import('../mod/ride.js');
 await import('../mod/cam.js');
 await import('../mod/wear.js');
+await import('../mod/figure.js');
 await import('../mod/green.js');
 await import('../mod/presets.js');
 await import('../mod/replay.js');
@@ -592,19 +593,15 @@ test('clothing: outfits travel as nine safe digits and dress only jacket, gloves
   NB.G = { nbFit: 'own', nbWJ: 'own', nbWJH: 'url(x)' };
   expect(W.worn().nbWJ).toEqual([0.08, 0.0815, 0.086]);
   for (const bad of [undefined, 5, '', 'c11', 'zzzzzzzzz', '0123456789', {}]) expect(W.check(bad)).toBe('');
-  // bike, back, helmet, visor, arms, gloves, legs, boots
-  const part = [[0.5, 0.5, 0.5], [0.015, 0.0154, 0.0165], [0.016, 0.019, 0.025], [0.0035, 0.0038, 0.0045], [0.015, 0.0154, 0.0165], [0.013, 0.0132, 0.0138], [0.015, 0.0154, 0.0165], [0.013, 0.0132, 0.0138]],
-    array = new Float32Array(part.flatMap(p => [...p, ...p])),
-    before = [...array],
-    g: any = { attributes: { color: { array, count: 16 } }, userData: {} };
+  // two points of the bike, then jacket, gloves, trousers, boots, helmet
+  const array = new Float32Array(7 * 3).fill(0.25),
+    g: any = { attributes: { color: { array, count: 7 } }, userData: { nbRider: { from: 2, part: new Uint8Array([0, 1, 2, 3, 4]) } } },
+    row = i => [...array.slice(i * 3, i * 3 + 3)];
   W.body(g, 'f000f000f');
-  const red = i => array[i * 6] > 0.9 && array[i * 6 + 1] == 0;
-  expect([0, 1, 2, 3, 4, 5, 6, 7].filter(red)).toEqual([1, 4]);
-  expect([array[5 * 6 + 1], array[6 * 6 + 2]]).toEqual([1, 1]);
-  for (const i of [0, 2, 3, 7]) expect(array[i * 6]).toBe(before[i * 6]);
+  expect([row(2), row(3), row(4)]).toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  for (const i of [0, 1, 5, 6]) expect(row(i)).toEqual([0.25, 0.25, 0.25]);
   W.body(g, '');
-  expect([...array]).toEqual(before);
-  NB.G = was;
+  expect([...array].every(x => x == 0.25)).toBe(true);
 });
 test('nothing the game has itself since 1.7: weather volume, hidden speed, own picture on the sleeves', async () => {
   const { PATCHES } = require('../mod/patches.cjs'),
@@ -722,14 +719,40 @@ test('preset codes: there and back, and nothing else gets in', () => {
   expect(NB.presets.read(NB.presets.code()).nbSky).toBe('original');
   [NB.G, NB.skies, NB.save] = was;
 });
-test('riders from outside: soft limbs through the same rings, faces outwards', () => {
-  const rings = [[0, 0, 0, 0.1], [0, 1, 0, 0.2, 0.1], [0, 2, 1, 0.1]],
-    out = NB.mp.smooth(rings);
-  expect(out.length).toBe(7);
-  expect([out[0], out[3], out[6]]).toEqual([[0, 0, 0, 0.1, 0.1], [0, 1, 0, 0.2, 0.1], [0, 2, 1, 0.1, 0.1]]);
-  expect(out.flat().every((v: number) => Number.isFinite(v))).toBe(true);
-  // the three patches that turn the faces belong together
-  expect(PATCHES.filter((p: any) => /^riders from outside/.test(p.why)).length).toBe(5);
+test('riders from outside: the model is whole, sits on the bike, and faces point outwards', () => {
+  class A {
+    constructor(public array: any, public itemSize: number) {}
+    getX = (i: number) => this.array[i * this.itemSize];
+    getY = (i: number) => this.array[i * this.itemSize + 1];
+    getZ = (i: number) => this.array[i * this.itemSize + 2];
+    get count() {
+      return this.array.length / this.itemSize;
+    }
+  }
+  const at: any = { position: new A(new Float32Array([0, 1, 0]), 3), normal: new A(new Float32Array(3), 3), color: new A(new Float32Array([0.0105, 0.0165, 0.0285]), 3), aMat: new A(new Float32Array([0.2, 0.1, 0, 0.8]), 4), aEm: new A(new Float32Array(1), 1) },
+    geo: any = { attributes: at, index: new A(new Uint16Array([0, 0, 0]), 1), userData: {}, setAttribute: (k: string, a: any) => (at[k] = a), setIndex: (a: any) => (geo.index = a) };
+  NB.figure(geo);
+  const n = at.position.count,
+    ix = geo.index.array,
+    p = at.position.array;
+  for (const [k, w] of [['normal', 3], ['color', 3], ['aMat', 4], ['aEm', 1]] as any) expect(at[k].array.length).toBe(n * w);
+  expect(at.color.array[0]).toBeCloseTo(0.0105, 5);
+  expect(at.aMat.array[2]).toBeCloseTo(0.6, 5);
+  expect(ix.length % 3).toBe(0);
+  expect(ix.every((i: number) => i < n)).toBe(true);
+  for (const [k, lo, hi] of [[0, -0.5, 0.5], [1, 0.3, 1.45], [2, -0.6, 0.75]]) for (let i = 1; i < n; i++) if (p[i * 3 + k] < lo || p[i * 3 + k] > hi) throw Error('a point outside: ' + k + ' ' + p[i * 3 + k]);
+  let good = 0;
+  for (let t = 3; t < ix.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(q => ix[t + q] * 3),
+      e = [0, 1, 2].map(k => p[b + k] - p[a + k]),
+      f = [0, 1, 2].map(k => p[c + k] - p[a + k]),
+      m = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]],
+      o = at.normal.array;
+    if (m[0] * o[a] + m[1] * o[a + 1] + m[2] * o[a + 2] > 0) good++;
+  }
+  expect(good / (ix.length / 3 - 1)).toBeGreaterThan(0.95);
+  // the model and the patches that leave out the round limbs belong together
+  expect(PATCHES.filter((p: any) => /^riders from outside/.test(p.why)).length).toBe(4);
 });
 test('camera: off changes nothing, every camera is complete, night turns it up', () => {
   const G = NB.G;

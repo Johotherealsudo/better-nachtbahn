@@ -31,6 +31,7 @@
         v: 0,
         vu: 0,
         lean: 0,
+        lift: 0,
         flags: 0,
         bike: 'harz',
         wear: '', // colours of the clothes
@@ -41,7 +42,7 @@
         end: 0,
       });
     }
-    // x: road, side, speed, side speed, lean, flags. age: how old the news already is, in ms
+    // x: road, side, speed, side speed, lean, flags, wheelie (not from versions before 4.10). age: how old the news already is, in ms
     hear(x, age, t = now()) {
       if (
         !Array.isArray(x) ||
@@ -50,13 +51,14 @@
         !num(x[2], 0, 150) ||
         !num(x[3], -60, 60) ||
         !num(x[4], -2, 2) ||
-        !num(x[5], 0, 7)
+        !num(x[5], 0, 7) ||
+        !num(x[6] ?? 0, 0, 1.6)
       )
         return false;
       const at = t - clamp(age, 0, 5000);
       if (at < this.at - 250) return false;
       this.at = at;
-      [this.S, this.U, this.v, this.vu, this.L, this.flags] = x;
+      [this.S, this.U, this.v, this.vu, this.L, this.flags, this.W = 0] = x;
       const on = !!(this.flags & RIDE);
       if (on && !this.on) {
         this.fresh = true;
@@ -77,6 +79,7 @@
         this.s = s;
         this.u = u;
         this.lean = this.L;
+        this.lift = this.W;
         this.fresh = false;
         return;
       }
@@ -85,6 +88,7 @@
       this.s += (s - this.s) * k;
       this.u += (u - this.u) * k;
       this.lean += (this.L - this.lean) * k;
+      this.lift += (this.W - this.lift) * k;
     }
     get brk() {
       return !!(this.flags & BRAKE);
@@ -307,17 +311,6 @@
 
   const mp = (NB.mp = {
     Rider,
-    // a limb is a row of rings [x, y, z, width, height]: two more between each pair, on a soft curve
-    smooth(rings) {
-      const all = rings.map(r => [...r.slice(0, 4), r[4] ?? r[3]]),
-        out = [];
-      for (let i = 0; i < all.length - 1; i++) {
-        const [a, b, c, d] = [all[Math.max(0, i - 1)], all[i], all[i + 1], all[Math.min(all.length - 1, i + 2)]];
-        for (const t of [0, 1 / 3, 2 / 3])
-          out.push(b.map((v, k) => v + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k])))));
-      }
-      return [...out, all.at(-1)];
-    },
     Bot,
     LEVEL,
     gap,
@@ -1260,6 +1253,7 @@
         r2(X.v * Math.sin(X.psi || 0)),
         r2(X.lean),
         (on ? RIDE : 0) | (X.brk > 0.1 ? BRAKE : 0) | (G().mode() == 'crash' ? CRASH : 0),
+        r2(clamp(X.lift || 0, 0, 1.6)),
       ],
       bike = G().bike(),
       outfit = NB.wear?.code() || '';
@@ -1271,7 +1265,7 @@
               [1, 0, mine, bike, outfit],
               ...mp.riders
                 .filter(r => r.id != p.id && r.S !== undefined && t - r.at < 4500)
-                .map(r => [r.id, Math.round(Math.max(0, t - r.at)), [r.S, r.U, r.v, r.vu, r.L, r.flags], r.bike, r.wear]),
+                .map(r => [r.id, Math.round(Math.max(0, t - r.at)), [r.S, r.U, r.v, r.vu, r.L, r.flags, r.W || 0], r.bike, r.wear]),
             ],
           });
     } else fast(link, { r: mine, b: bike, w: outfit });
