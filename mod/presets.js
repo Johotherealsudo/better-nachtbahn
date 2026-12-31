@@ -29,8 +29,77 @@
     of = id => ({ ...BASE, ...P[id][2] }),
     take = () => Object.fromEntries(KEYS.map(k => [k, NB.G[k]])),
     now = () => Object.keys(P).find(id => KEYS.every(k => of(id)[k] === NB.G[k])) || 'own';
+  // ---- a preset as a text to send to a friend: only the values below, each one checked, never anything else from the settings ----
+  const PICK = {
+      nbReal: ['original', 'real', 'extreme'],
+      nbGreen: ['original', 'more', 'dense', 'jungle'],
+    },
+    TOP = { speedFeel: 1.5, shake: 1 };
+  const code = () => {
+    const x = take();
+    if (x.nbSky == 'custom') x.nbSky = 'original'; // the picture of an own sky stays on this PC
+    return 'NBP1.' + btoa(JSON.stringify(x)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const read = text => {
+    const m = /^NBP1\.([A-Za-z0-9_-]{8,900})$/.exec(String(text).trim());
+    if (!m) return null;
+    try {
+      const x = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))),
+        out = {};
+      for (const k of KEYS) {
+        const v = x[k];
+        if (typeof v != typeof BASE[k]) return null;
+        if (typeof v == 'number' && !(v >= 0 && v <= (TOP[k] ?? 2))) return null;
+        if (typeof v == 'string' && !(PICK[k] || NB.skies.map(s => s[0]).filter(s => s != 'custom')).includes(v)) return null;
+        out[k] = v;
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  };
+  let said = {};
+  const say = (k, text) => {
+    said = { [k]: text };
+    NB.upPanel?.sync();
+    setTimeout(() => {
+      said = {};
+      NB.upPanel?.sync();
+    }, 4000);
+  };
   NB.presets = {
     now,
+    code,
+    read,
+    // the values of a code become "My own"
+    take(text, changed) {
+      const x = read(text);
+      if (!x) return false;
+      NB.G.nbOwn = x;
+      const diff = KEYS.filter(k => NB.G[k] !== x[k]);
+      Object.assign(NB.G, x);
+      NB.save();
+      for (const k of diff) changed(k);
+      return true;
+    },
+    share: changed => [
+      {
+        k: 'nbCopy',
+        t: 'act',
+        n: 'Copy my preset',
+        v: () => said.nbCopy || 'Copy',
+        d: () => 'Puts the mod preset that is on now on the clipboard as a short text. Send it to a friend. A sky picture of your own is not part of it.',
+        f: async () => say('nbCopy', (await window.nbmod?.code(code())) ? 'Copied' : 'Did not work'),
+      },
+      {
+        k: 'nbPaste',
+        t: 'act',
+        n: 'Use a copied preset',
+        v: () => said.nbPaste || 'Paste',
+        d: () => 'Copy the text a friend sent you (it begins with NBP1), then press this. It becomes “My own” and takes the place of your own mix.',
+        f: async () => say('nbPaste', NB.presets.take((await window.nbmod?.code()) || '', changed) ? 'Done' : 'No preset copied'),
+      },
+    ],
     // changed: the game's own way to make a new value count
     use(id, changed) {
       const g = NB.G;

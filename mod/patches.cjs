@@ -289,13 +289,13 @@ const PATCHES = [
     area: 'menu',
     why: 'connect the mod to pause, resume and the saved settings',
     find: '},$=new DT({skins:',
-    put: '};NB.mp.game={look:()=>pk(),X:Z,gears:sv,lanes:ax,bend:e=>S2(e).k,bikes:Object.keys(i5),canvas:NO,mode:()=>Q.dark||Fk?`away`:Q.mode,trial:()=>!!Q.trial,fade:()=>Q.fade,time:()=>K.ride===`night`?`night`:`dusk`,start:e=>$.act(`ride-`+e),bike:()=>K.bike,body:e=>[...tx,nx].find(t=>t[1]===e),at:(e,t)=>{let n=C2(e,t);return new H(n.x,n.y,n.z)},tone:(e,t,n)=>fj.do(`tone`,e,t,n),paint:(e,t,n)=>{i5[t]&&F7(nbR[e].mesh.geometry,t,w8.bikepaint),NB.wear.body(nbR[e].mesh.geometry,n)},warp:(e,t,n)=>{Cj(),Object.assign(Z,i6(),cC(aj(),0),{s:e,u:t,v:n,gear:1,rpm:.1,time:Z.time,box:Fg()}),n>0&&wj(n,1+[1,2,3,4,5,6].findIndex(e=>n/sv[e]<.85)||6),a6(Z),Q.fade=1;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));Q.open=-1,Q.mode=`ride`,$.show(null),n>0&&rj.clear(e,50,90),fj.do(`open`,1,.25)}};NB.mp.wrap(rj);NB.pause=dM;NB.riding=()=>Q.mode==`ride`;NB.G=K;NB.save=n_;NB.files={next:()=>dj.next(),prev:()=>dj.prev(),play:()=>dj.toggle()};NB.hush=()=>dj.song&&!dj.paused&&dj.toggle();NB.vol=()=>fj.vol.mute?0:Math.min(1,Math.max(0,(fj.vol.master??1)*(+K.nbVol>=0?+K.nbVol:1)));NB.skySync=()=>$.sync();NB.resume=()=>Q.mode==`pause`&&$.act(`resume`);NB.S={get power(){return K.sfAdv?1:Math.min(1.5,Math.max(0,+K.speedFeel||0))}};for(let[e,t]of[[`view`,`sfView`],[`blur`,`sfBlur`],[`edge`,`sfEdge`],[`wind`,`sfWind`],[`shake`,`sfShake`]])Object.defineProperty(NB.S,e,{get:()=>K.sfAdv?Math.min(2,Math.max(0,+K[t]||0)):1});Object.defineProperty(NB.S,`from`,{get:()=>K.sfAdv?+K.sfFrom||0:100});Object.defineProperty(NB.S,`full`,{get:()=>K.sfAdv?+K.sfFull||300:300});NB.old!=null&&(K.speedFeel=NB.old,n_());var $=new DT({skins:',
+    put: '};NB.mp.game={look:()=>pk(),X:Z,gears:sv,lanes:ax,bend:e=>S2(e).k,bikes:Object.keys(i5),canvas:NO,mode:()=>Q.dark||Fk?`away`:Q.mode,trial:()=>!!Q.trial,jump:e=>{Z.s=e;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));IN=!1,Q.fade=0},fade:()=>Q.fade,time:()=>K.ride===`night`?`night`:`dusk`,start:e=>$.act(`ride-`+e),bike:()=>K.bike,body:e=>[...tx,nx].find(t=>t[1]===e),at:(e,t)=>{let n=C2(e,t);return new H(n.x,n.y,n.z)},tone:(e,t,n)=>fj.do(`tone`,e,t,n),paint:(e,t,n)=>{i5[t]&&F7(nbR[e].mesh.geometry,t,w8.bikepaint),NB.wear.body(nbR[e].mesh.geometry,n)},warp:(e,t,n)=>{Cj(),Object.assign(Z,i6(),cC(aj(),0),{s:e,u:t,v:n,gear:1,rpm:.1,time:Z.time,box:Fg()}),n>0&&wj(n,1+[1,2,3,4,5,6].findIndex(e=>n/sv[e]<.85)||6),a6(Z),Q.fade=1;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));Q.open=-1,Q.mode=`ride`,$.show(null),n>0&&rj.clear(e,50,90),fj.do(`open`,1,.25)}};NB.mp.wrap(rj);NB.pause=dM;NB.riding=()=>Q.mode==`ride`;NB.G=K;NB.save=n_;NB.files={next:()=>dj.next(),prev:()=>dj.prev(),play:()=>dj.toggle()};NB.hush=()=>dj.song&&!dj.paused&&dj.toggle();NB.vol=()=>fj.vol.mute?0:Math.min(1,Math.max(0,(fj.vol.master??1)*(+K.nbVol>=0?+K.nbVol:1)));NB.skySync=()=>$.sync();NB.resume=()=>Q.mode==`pause`&&$.act(`resume`);NB.S={get power(){return K.sfAdv?1:Math.min(1.5,Math.max(0,+K.speedFeel||0))}};for(let[e,t]of[[`view`,`sfView`],[`blur`,`sfBlur`],[`edge`,`sfEdge`],[`wind`,`sfWind`],[`shake`,`sfShake`]])Object.defineProperty(NB.S,e,{get:()=>K.sfAdv?Math.min(2,Math.max(0,+K[t]||0)):1});Object.defineProperty(NB.S,`from`,{get:()=>K.sfAdv?+K.sfFrom||0:100});Object.defineProperty(NB.S,`full`,{get:()=>K.sfAdv?+K.sfFull||300:300});NB.old!=null&&(K.speedFeel=NB.old,n_());var $=new DT({skins:',
   },
   {
     area: 'menu',
     why: 'Mod presets in Settings, Graphics',
     find: '{k:`preset`,t:`pick`,n:`Preset`,',
-    put: 'NB.presets.row(),{k:`preset`,t:`pick`,n:`Preset`,',
+    put: 'NB.presets.row(),...NB.presets.share(e=>this.onChange(e)),{k:`preset`,t:`pick`,n:`Preset`,',
   },
   {
     area: 'menu',
@@ -331,7 +331,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Multiplayer and Music in the pause menu',
     find: 'E=r.ok?`<button data-a="music">Music</button>`:``',
-    put: 'E=`<button data-a="nbmp">Multiplayer</button><button data-a="nbmusic">Music</button>`+(r.ok?`<button data-a="music">Music files</button>`:``)',
+    put: 'E=`<button data-a="nbreplay" hidden>Watch replay</button><button data-a="nbmp">Multiplayer</button><button data-a="nbmusic">Music</button>`+(r.ok?`<button data-a="music">Music files</button>`:``)',
   },
   {
     area: 'menu',
@@ -460,7 +460,13 @@ const PATCHES = [
     area: 'menu',
     why: 'Change music opens SoundCloud',
     find: 'act(e,t=!1){if(e.startsWith(`ride-`)&&',
-    put: 'act(e,t=!1){if(e==`nbmusic`)return NB.open();if(e==`nbmp`)return NB.mp.open();if(e==`nbup`)return NB.upGo();if(e.startsWith(`ride-`)&&',
+    put: 'act(e,t=!1){if(e==`nbmusic`)return NB.open();if(e==`nbreplay`)return NB.replay.open();if(e==`nbmp`)return NB.mp.open();if(e==`nbup`)return NB.upGo();if(e.startsWith(`ride-`)&&',
+  },
+  {
+    area: 'view',
+    why: 'replay: the headlight on the bike of the film',
+    find: 'DA.on=t,O1.lit.value=lP.night.dash*n}if(DA.update(',
+    put: 'DA.on=t,O1.lit.value=lP.night.dash*n}if(t||NB.replay.lamp(iP.p,Q.eye,C2),DA.update(',
   },
   {
     area: 'multiplayer',
@@ -490,7 +496,7 @@ const PATCHES = [
     area: 'multiplayer',
     why: 'the other riders and their names, every picture',
     find: 'uj.draw(e,_,v.s)}',
-    put: 'uj.draw(e,_,v.s),NB.mp.frame(_,v,ak,!!t),nbR.forEach((e,n)=>e.draw(t?null:NB.mp.show(n),_,v))}',
+    put: 'uj.draw(e,_,v.s),NB.mp.frame(_,v,ak,!!t),t||NB.replay.frame(v),nbR.forEach((e,n)=>e.draw(t?null:NB.mp.show(n),_,v))}',
   },
   {
     area: 'multiplayer',
@@ -550,7 +556,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, INDEX, patch };

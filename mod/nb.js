@@ -100,6 +100,7 @@
     fovT: 0,
     // the same, eased over time so a crash or a restart does not snap
     fov(v) {
+      if (NB.replay?.on) return NB.replay.fov() - NB.G.fov;
       NB.skyTick();
       NB.wear.tick();
       const now = performance.now(),

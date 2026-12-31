@@ -7,6 +7,8 @@ await import('../mod/nb.js');
 await import('../mod/ride.js');
 await import('../mod/wear.js');
 await import('../mod/green.js');
+await import('../mod/presets.js');
+await import('../mod/replay.js');
 const NB = (globalThis as any).NB,
   hosts = require('../mod/hosts.cjs'),
   k = (x: number) => x / 3.6;
@@ -671,4 +673,37 @@ test('friends: nonsense never gets through', () => {
     b = join('Ben');
   for (const m of [null, 5, 'x', [], { m: 'x' }, { r: 1 }]) for (const q of [true, false]) { host.hear(b.a, m as any, q); b.g.hear(b.b, m as any, q); }
   expect(host.news()).toEqual([[2, 'Ben', null, 60000]]);
+});
+test('replay: slow motion at a close pass and at a crash, never two within four seconds', () => {
+  const looks = [{ hl: 2.4, hw: 0.95 }],
+    at = (t: number, d: number, side: number, down = false, v = 60) => ({ t, u: 5.6, v, down, looks, cars: [1, 0, d, 5.6 + side, 25, 0, 0, 0] });
+  const film = [at(0, 90, 1.8), at(10, 0, 1.8), at(12, 0, 2), at(20, 0, 4), at(30, 0, 1.8, false, 27), at(40, 50, 1.8), at(41, 50, 1.8, true), at(42, 50, 1.8, true)];
+  const marks = NB.replay.highlights(film);
+  expect(marks.map((m: any) => m.t)).toEqual([10, 41]); // not the wide pass, not the one without a difference in speed
+  expect(marks[1].crash).toBe(true);
+  expect(NB.replay.auto(10, marks)).toBeCloseTo(0.25);
+  expect(NB.replay.auto(20, marks)).toBe(1);
+  // a pass of a car on the other side counts with both speeds
+  const far = { ...film[1], v: 30, cars: [1001, 0, 0, 7.4, 25, 0, 0, 0] };
+  expect(NB.replay.highlights([film[0], far]).length).toBe(1);
+});
+test('preset codes: there and back, and nothing else gets in', () => {
+  const was = [NB.G, NB.skies, NB.save];
+  Object.assign(NB, { G: { nbFit: 'x', nbVol: 0.4 }, skies: [['original'], ['golden'], ['clear'], ['custom']], save() {} });
+  NB.presets.use('original', () => {});
+  NB.presets.use('cinema', () => {});
+  const code = NB.presets.code(),
+    make = (x: any) => 'NBP1.' + btoa(JSON.stringify({ ...NB.presets.read(code), ...x })).replace(/=+$/, '');
+  NB.presets.use('original', () => {});
+  const told: string[] = [];
+  expect(NB.presets.take(' ' + code + '\n', (k: string) => told.push(k))).toBe(true);
+  expect(NB.presets.now()).toBe('cinema');
+  expect(told).toContain('nbSky');
+  for (const bad of ['', 'hello', 'NBP1.%%%', 'NBP1.abcdefghijkl', make({ speedFeel: 99 }), make({ speedFeel: null }), make({ speedFeel: '1' }), make({ nbSky: 'custom' }), make({ nbReal: '<b>' }), make({ nbRide: 1 })])
+    expect(NB.presets.take(bad, () => {})).toBe(false);
+  expect(NB.presets.take(make({ nbFit: 'evil', nbVol: 9 }), () => {})).toBe(true);
+  expect([NB.G.nbFit, NB.G.nbVol]).toEqual(['x', 0.4]);
+  NB.G.nbSky = 'custom'; // the own picture stays on this PC
+  expect(NB.presets.read(NB.presets.code()).nbSky).toBe('original');
+  [NB.G, NB.skies, NB.save] = was;
 });

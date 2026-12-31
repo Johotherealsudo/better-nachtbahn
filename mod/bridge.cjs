@@ -14,6 +14,7 @@ if (location.href.startsWith('app://game/'))
     onSpotify: f => {
       i.on('nb:spotify', (_, x) => f(x));
     },
+    code: x => i.invoke('nb:code', x),
     up: d => i.invoke('nb:up', String(d)),
     onUp: f => {
       i.on('nb:up', (_, x) => f(x));

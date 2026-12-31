@@ -282,6 +282,18 @@ ipcMain.handle('nb:sc', async (e, m) => {
 // ---- Spotify: its own app plays, Windows says what; spotify.cjs keeps the helper that asks ----
 const spotify = require('./spotify.cjs')(x => send('nb:spotify', x));
 app.on('will-quit', () => spotify.stop());
+// preset codes: the clipboard is only read for a text that is such a code, and only when the player asks
+const CODE = /^NBP1\.[A-Za-z0-9_-]{8,900}$/;
+ipcMain.handle('nb:code', async (e, x) => {
+  if (!isGame(e)) return null;
+  if (x === undefined) {
+    const t = String(await clipboard.readText()).trim(); // an answer or the promise of one, by the version of Electron
+    return CODE.test(t) ? t : '';
+  }
+  if (typeof x != 'string' || !CODE.test(x)) return false;
+  await clipboard.writeText(x);
+  return true;
+});
 ipcMain.handle('nb:sp', async (e, m) => {
   if (!isGame(e) || !m) return null;
   mine(e);
@@ -333,7 +345,7 @@ function change() {
   ].map(([f, list]) => ['/' + f, patch(fs.readFileSync(path.join(dist, f), 'utf8'), list)]);
   for (const [f, text] of out) served.set(f, text);
   served.set('/', served.get('/index.html'));
-  for (const f of ['nb.js', 'ride.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'green.js', 'real.js', 'presets.js', 'mp.js'])
+  for (const f of ['nb.js', 'ride.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'mp.js'])
     served.set('/' + f, fs.readFileSync(path.join(__dirname, f), 'utf8'));
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }

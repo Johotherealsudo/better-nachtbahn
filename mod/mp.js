@@ -438,9 +438,10 @@
       { s: 6.5, h: 1.15, lag: 4, look: -9, lh: 0.9, side: -0.7 },
       { s: 0 },
     ]; // behind, low beside, from the front, from the saddle
-  mp.out = () => (mp.watch && SHOTS[mp.shot].s ? mp.watch : 0); // the camera is outside, without a cockpit
+  mp.out = () => (NB.replay?.on ? 99 : mp.watch && SHOTS[mp.shot].s ? mp.watch : 0); // the camera is outside, without a cockpit
   const target = () => (mp.watch && alone() ? mp.riders.find(r => r.id === mp.watch && r.on) : null);
   mp.follow = (X, dt) => {
+    if (NB.replay?.on) return NB.replay.follow(X, dt);
     const b = target();
     if (!b) return false;
     const v = Math.max(b.v, 0),
@@ -497,6 +498,7 @@
     return true;
   };
   mp.eye = (at, q, e) => {
+    if (NB.replay?.on) return NB.replay.eye(at, q, e);
     const b = target();
     if (!b) return null;
     const c = SHOTS[mp.shot],
@@ -580,6 +582,7 @@
       if (!c.on && k < n) raw.spawn.call(h, c, { s, v: 22 }, s + from + (760 / n) * k++ + Math.random() * 18);
   }
   mp.traffic = () => h?.list; // for tests
+  mp.road = () => h;
   // whom the cars have to look out for
   mp.near = list => (hosting() && !h.fix ? (G().mode() == 'pause' || mp.watch ? [] : list).concat(riders()) : list);
   // which rider a car belongs to: everyone has cars around, riders close together share them
@@ -1182,8 +1185,9 @@
   };
   // the rider drawn by bike i, or null
   mp.show = i => {
-    const r = mp.on && riding() && mp.riders[i];
-    if (!r || !r.on || (mp.watch === r.id && !mp.out())) return null;
+    const film = NB.replay?.on, // a replay draws the player's own bike with the first of them
+      r = film ? !i && NB.replay.rider : mp.on && riding() && mp.riders[i];
+    if (!r || !r.on || (!film && mp.watch === r.id && !mp.out())) return null;
     if (wear[i] != r.bike + r.wear) {
       wear[i] = r.bike + r.wear;
       G().paint(i, r.bike, r.wear);
