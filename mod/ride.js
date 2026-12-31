@@ -14,10 +14,11 @@
       tick(dt) {
         k = clamp(k + (rd.on() ? dt : -dt) / 0.45, 0, 1);
         rd.maxV.value = 0.13 + 0.17 * s() * val('nbRdBlur');
-        rd.lens.value = s() * val('nbRdLens');
+        rd.lens.value = Math.max(s() * val('nbRdLens'), NB.cam.bend());
+        NB.cam.tick(NB.mp?.game?.canvas?.height);
         rd.arm.value = NB.mp?.game?.mode() == 'crash' ? 0 : 0.5 * s();
       },
-      fov: () => 7 * s() * val('nbRdLens'),
+      fov: () => Math.max(7 * s() * val('nbRdLens'), NB.cam.fov() > 0 ? NB.cam.fov() : 0) + Math.min(0, NB.cam.fov()),
       up: () => 0.13 * s(),
       back: () => 0.24 * s(),
       look: () => 0.03 * s(), // metres and radians

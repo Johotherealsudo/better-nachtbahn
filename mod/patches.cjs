@@ -251,9 +251,21 @@ const PATCHES = [
     area: 'view',
     why: 'ride cam: the lens, declaration',
     find: 'uniform sampler3D lut;uniform vec3 ck,far;',
-    put: 'uniform sampler3D lut;uniform float nbO;uniform vec3 ck,far;',
+    put: 'uniform sampler3D lut;uniform float nbO;${NB.cam.decl}uniform vec3 ck,far;',
   },
-  { area: 'view', why: 'ride cam: the lens, value', find: 'this.mFin=t({lut:n(),', put: 'this.mFin=t({nbO:NB.rd.lens,lut:n(),' },
+  {
+    area: 'view',
+    why: 'camera: light, sharpness and glow before the colour table',
+    find: 'c*=expo*(1.-.30*smoothstep(.15,1.35,r2));',
+    put: 'c*=expo*(1.-.30*smoothstep(.15,1.35,r2));${NB.cam.before}',
+  },
+  {
+    area: 'view',
+    why: 'camera: contrast, colours, noise and corners after it',
+    find: 'vec3 n8=vec3(',
+    put: '${NB.cam.after}\nvec3 n8=vec3(',
+  },
+  { area: 'view', why: 'ride cam: the lens, value', find: 'this.mFin=t({lut:n(),', put: 'this.mFin=t({nbO:NB.rd.lens,nbC:NB.cam.v,lut:n(),' },
   {
     area: 'view',
     why: 'Real light: one more step between the finished scene and its motion blur',
@@ -325,7 +337,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Speed feel does not rebuild the picture',
     find: '[`move`,`shake`,`calmCrash`,',
-    put: '[`nbReal`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
+    put: '[`nbReal`,`nbCam`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
   },
   {
     area: 'menu',
@@ -412,13 +424,13 @@ const PATCHES = [
     area: 'menu',
     why: 'More plants in Settings, Graphics',
     find: '{k:`tex`,t:`pick`,n:`Texture quality`,',
-    put: '{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
+    put: 'NB.cam.row(),{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
   },
   {
     area: 'menu',
     why: 'Reset to default on the Graphics page resets Foliage',
     find: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];',
-    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
+    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbCam=`off`;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
   },
   {
     area: 'menu',
@@ -594,7 +606,7 @@ const PATCHES = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbGreen:`original`,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,rode:!1,' },
 ];
 // the file that holds the first values of the settings
 function patch(src, list = PATCHES) {
@@ -610,7 +622,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, INDEX, patch };

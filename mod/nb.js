@@ -119,7 +119,7 @@
     wind: v => 1 + 1.5 * Math.sqrt(line(v)) * NB.S.power * (NB.S.wind ?? 1),
     // radians; axis 0 pitch, 1 yaw, 2 roll
     shake: (t, v, axis) =>
-      [0.0011, 0.0007, 0.0016][axis] * wave(t, [71, 53, 47][axis], axis * 2.3) * part(v, 'shake') + NB.rd.shake(t, v, axis),
+      [0.0011, 0.0007, 0.0016][axis] * wave(t, [71, 53, 47][axis], axis * 2.3) * part(v, 'shake') + NB.rd.shake(t, v, axis) + NB.cam.sway(t, v, axis),
     pause() {},
     resume() {},
     riding: () => false,

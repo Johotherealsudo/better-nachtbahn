@@ -5,6 +5,7 @@ const { patch, PATCHES } = require('../mod/patches.cjs');
 (globalThis as any).addEventListener ??= () => {};
 await import('../mod/nb.js');
 await import('../mod/ride.js');
+await import('../mod/cam.js');
 await import('../mod/wear.js');
 await import('../mod/green.js');
 await import('../mod/presets.js');
@@ -715,4 +716,40 @@ test('riders from outside: soft limbs through the same rings, faces outwards', (
   expect(out.flat().every((v: number) => Number.isFinite(v))).toBe(true);
   // the three patches that turn the faces belong together
   expect(PATCHES.filter((p: any) => /^riders from outside/.test(p.why)).length).toBe(5);
+});
+test('camera: off changes nothing, every camera is complete, night turns it up', () => {
+  const G = NB.G;
+  NB.G = { nbCam: 'off' };
+  NB.cam.tick(1080);
+  expect(NB.cam.v.value[18]).toBe(0);
+  expect([NB.cam.bend(), NB.cam.fov(), Math.abs(NB.cam.sway(3, 60, 1))]).toEqual([0, 0, 0]);
+  for (const id of Object.keys(NB.cam.C)) {
+    NB.G = { nbCam: id };
+    NB.cam.tick(1080);
+    const v = NB.cam.v.value;
+    expect(v[18]).toBe(1);
+    expect([...v].every(Number.isFinite)).toBe(true);
+    for (let t = 0; t < 50; t += 0.7) for (const a of [0, 1, 2]) expect(Math.abs(NB.cam.sway(t, 90, a))).toBeLessThan(0.012);
+  }
+  const mp = NB.mp, day = NB.cam.v.value[0];
+  NB.mp = { game: { time: () => 'night' } };
+  NB.cam.tick(1080);
+  expect(NB.cam.v.value[0]).toBeGreaterThan(day);
+  NB.mp = mp;
+  NB.G = G;
+});
+test('whole presets: camera and picture go with them, old codes still work', () => {
+  const was = [NB.G, NB.skies, NB.save];
+  NB.skies = [['original'], ['clear'], ['overcast'], ['custom']];
+  NB.save = () => {};
+  NB.G = { fov: 77 };
+  NB.presets.use('body', () => {});
+  expect([NB.presets.now(), NB.G.nbCam, NB.G.fov]).toEqual(['body', 'body', 84]);
+  const code = NB.presets.code(), x = NB.presets.read(code), make = (o: any) => 'NBP1.' + btoa(JSON.stringify(o)).replace(/=+$/, '');
+  expect(x).toEqual(Object.fromEntries(Object.keys(x).map(k => [k, NB.G[k]])));
+  expect(code.length).toBeLessThan(900);
+  const { nbCam, nbSkyN, fov, blur, look, grain, toneDusk, toneDuskK, toneNight, toneNightK, ...old } = x;
+  expect(NB.presets.read(make(old)).nbCam).toBe('off');
+  for (const bad of [{ nbCam: 'evil' }, { fov: 20 }, { fov: 170 }, { toneNight: 'x' }]) expect(NB.presets.read(make({ ...x, ...bad }))).toBe(null);
+  [NB.G, NB.skies, NB.save] = was;
 });

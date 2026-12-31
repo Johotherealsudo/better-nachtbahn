@@ -1,4 +1,4 @@
-// Mod presets: one choice in Settings, Graphics sets the light, plants, sky, speed feel and ride cam together. The game's own Preset (how much
+// Mod presets: one choice in Settings, Graphics sets light, plants, sky, camera, field of view, blur, colours, speed feel and ride cam together. The game's own Preset (how much
 // the graphics card has to do), clothes, sound and keys stay as they are. Changing one of the values by hand leads to "My own", which is remembered.
 (() => {
   const NB = window.NB;
@@ -15,14 +15,28 @@
     nbRdLens: 1,
     nbRdShake: 1,
     shake: 1,
+    nbCam: 'off',
+    nbSkyN: 'original',
+    fov: 84,
+    blur: 1,
+    look: 'natural',
+    grain: 'off',
+    toneDusk: 'natural',
+    toneDuskK: 1,
+    toneNight: 'natural',
+    toneNightK: 1,
   };
+  const NEW = ['nbCam', 'nbSkyN', 'fov', 'blur', 'look', 'grain', 'toneDusk', 'toneDuskK', 'toneNight', 'toneNightK']; // not in codes from before 4.7.0
   const P = {
     standard: ['Better Nachtbahn', 'The mod as it comes: real light and a fast ride under the sky of the game.', {}],
     original: ['Original game', 'Looks and rides like the game without the mod.', { nbReal: 'original', speedFeel: 0 }],
     smooth: ['Smooth', 'The fast ride without the extra light and plants, for the most frames per second.', { nbReal: 'original' }],
-    realistic: ['Realistic', 'A clear day, real light, more plants and a calm camera.', { nbGreen: 'more', nbSky: 'clear', speedFeel: 0.8, shake: 0.8 }],
-    cinema: ['Cinema', 'Golden evening sun, the strongest light and thick forest. For strong graphics cards.', { nbReal: 'extreme', nbGreen: 'dense', nbSky: 'golden', speedFeel: 0.9, shake: 0.6 }],
-    action: ['Action cam', 'The ride cam on the tank as in the videos, under a sunrise.', { nbGreen: 'more', nbSky: 'sunrise', nbRide: true, nbRdLens: 1.2, speedFeel: 1.2 }],
+    realistic: ['Realistic', 'As your own eyes see it: a clear day, real light, more plants and a calm view.', { nbGreen: 'more', nbSky: 'clear', speedFeel: 0.8, shake: 0.8 }],
+    action: ['Action camera', 'A real motorbike video: action camera on the helmet, wide and sharp, on a clear day.', { nbCam: 'action', nbReal: 'extreme', nbGreen: 'more', nbSky: 'clear', speedFeel: 0.9, blur: 0.45 }],
+    body: ['Body camera', 'Like a leaked clip: cheap wide camera, pale colours under a grey sky, noise and a restless view.', { nbCam: 'body', nbGreen: 'dense', nbSky: 'overcast', speedFeel: 0.7, blur: 0.5 }],
+    phone: ['Phone video', 'As if a friend filmed it with a new phone: crisp, with open shadows.', { nbCam: 'phone', nbGreen: 'more', nbSky: 'clear', speedFeel: 0.7, blur: 0.35, shake: 0.8 }],
+    cinema: ['Cinema film', 'A film scene in the golden evening sun: grain, warm light, long blur and thick forest. For strong graphics cards.', { nbCam: 'film', nbReal: 'extreme', nbGreen: 'dense', nbSky: 'golden', speedFeel: 0.9, shake: 0.6 }],
+    tank: ['Ride cam', 'The camera on the tank that leans with the bike, under a sunrise.', { nbCam: 'action', nbGreen: 'more', nbSky: 'sunrise', nbRide: true, nbRdLens: 1.2, speedFeel: 1.2 }],
     rush: ['Full speed', 'Everything that makes you feel fast turned far up.', { nbReal: 'extreme', speedFeel: 1.5, nbRide: true, nbRdBlur: 1.5, nbRdShake: 1.3, nbRdLean: 1.3 }],
   };
   const KEYS = Object.keys(BASE),
@@ -33,11 +47,16 @@
   const PICK = {
       nbReal: ['original', 'real', 'extreme'],
       nbGreen: ['original', 'more', 'dense', 'jungle'],
+      look: ['natural', 'clean'],
+      grain: ['off', 'subtle'],
+      toneDusk: ['natural', 'cinematic', 'vivid', 'action', ...Object.keys(NB.lookNotes)],
+      nbCam: ['off', ...Object.keys(NB.cam.C)],
     },
-    TOP = { speedFeel: 1.5, shake: 1 };
+    TOP = { speedFeel: 1.5, shake: 1, fov: 90, blur: 1, toneDuskK: 1, toneNightK: 1 };
+  PICK.toneNight = PICK.toneDusk;
   const code = () => {
     const x = take();
-    if (x.nbSky == 'custom') x.nbSky = 'original'; // the picture of an own sky stays on this PC
+    for (const k of ['nbSky', 'nbSkyN']) if (x[k] == 'custom') x[k] = 'original'; // the picture of an own sky stays on this PC
     return 'NBP1.' + btoa(JSON.stringify(x)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
   const read = text => {
@@ -47,9 +66,9 @@
       const x = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))),
         out = {};
       for (const k of KEYS) {
-        const v = x[k];
+        const v = x[k] === undefined && NEW.includes(k) ? BASE[k] : x[k];
         if (typeof v != typeof BASE[k]) return null;
-        if (typeof v == 'number' && !(v >= 0 && v <= (TOP[k] ?? 2))) return null;
+        if (typeof v == 'number' && !(v >= (k == 'fov' ? 70 : 0) && v <= (TOP[k] ?? 2))) return null;
         if (typeof v == 'string' && !(PICK[k] || NB.skies.map(s => s[0]).filter(s => s != 'custom')).includes(v)) return null;
         out[k] = v;
       }
@@ -104,7 +123,7 @@
     use(id, changed) {
       const g = NB.G;
       if (now() == 'own') g.nbOwn = take();
-      const to = id == 'own' ? g.nbOwn : P[id] && of(id);
+      const to = id == 'own' ? g.nbOwn && { nbCam: 'off', ...g.nbOwn } : P[id] && of(id);
       if (!to) return;
       const diff = KEYS.filter(k => k in to && typeof to[k] == typeof BASE[k] && g[k] !== to[k]);
       for (const k of diff) g[k] = to[k];
