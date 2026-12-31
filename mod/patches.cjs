@@ -289,7 +289,7 @@ const PATCHES = [
     area: 'menu',
     why: 'connect the mod to pause, resume and the saved settings',
     find: '},$=new DT({skins:',
-    put: '};NB.mp.game={look:()=>pk(),X:Z,gears:sv,lanes:ax,bend:e=>S2(e).k,bikes:Object.keys(i5),canvas:NO,mode:()=>Q.dark||Fk?`away`:Q.mode,trial:()=>!!Q.trial,jump:e=>{Z.s=e;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));IN=!1,Q.fade=0},fade:()=>Q.fade,time:()=>K.ride===`night`?`night`:`dusk`,start:e=>$.act(`ride-`+e),bike:()=>K.bike,body:e=>[...tx,nx].find(t=>t[1]===e),at:(e,t)=>{let n=C2(e,t);return new H(n.x,n.y,n.z)},tone:(e,t,n)=>fj.do(`tone`,e,t,n),paint:(e,t,n)=>{i5[t]&&F7(nbR[e].mesh.geometry,t,w8.bikepaint),NB.wear.body(nbR[e].mesh.geometry,n)},warp:(e,t,n)=>{Cj(),Object.assign(Z,i6(),cC(aj(),0),{s:e,u:t,v:n,gear:1,rpm:.1,time:Z.time,box:Fg()}),n>0&&wj(n,1+[1,2,3,4,5,6].findIndex(e=>n/sv[e]<.85)||6),a6(Z),Q.fade=1;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));Q.open=-1,Q.mode=`ride`,$.show(null),n>0&&rj.clear(e,50,90),fj.do(`open`,1,.25)}};NB.mp.wrap(rj);NB.pause=dM;NB.riding=()=>Q.mode==`ride`;NB.G=K;NB.save=n_;NB.files={next:()=>dj.next(),prev:()=>dj.prev(),play:()=>dj.toggle()};NB.hush=()=>dj.song&&!dj.paused&&dj.toggle();NB.vol=()=>fj.vol.mute?0:Math.min(1,Math.max(0,(fj.vol.master??1)*(+K.nbVol>=0?+K.nbVol:1)));NB.skySync=()=>$.sync();NB.resume=()=>Q.mode==`pause`&&$.act(`resume`);NB.S={get power(){return K.sfAdv?1:Math.min(1.5,Math.max(0,+K.speedFeel||0))}};for(let[e,t]of[[`view`,`sfView`],[`blur`,`sfBlur`],[`edge`,`sfEdge`],[`wind`,`sfWind`],[`shake`,`sfShake`]])Object.defineProperty(NB.S,e,{get:()=>K.sfAdv?Math.min(2,Math.max(0,+K[t]||0)):1});Object.defineProperty(NB.S,`from`,{get:()=>K.sfAdv?+K.sfFrom||0:100});Object.defineProperty(NB.S,`full`,{get:()=>K.sfAdv?+K.sfFull||300:300});NB.old!=null&&(K.speedFeel=NB.old,n_());var $=new DT({skins:',
+    put: '};NB.mp.game={look:()=>pk(),X:Z,gears:sv,lanes:ax,bend:e=>S2(e).k,bikes:Object.keys(i5),canvas:NO,mode:()=>Q.dark||Fk?`away`:Q.mode,trial:()=>!!Q.trial,calm:()=>{a6(Z)},cut:()=>{IN=!1},fall:(e,t)=>fj.do(`fall`,e,t),jump:e=>{Z.s=e;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));IN=!1,Q.fade=0},fade:()=>Q.fade,time:()=>K.ride===`night`?`night`:`dusk`,start:e=>$.act(`ride-`+e),bike:()=>K.bike,body:e=>[...tx,nx].find(t=>t[1]===e),at:(e,t)=>{let n=C2(e,t);return new H(n.x,n.y,n.z)},tone:(e,t,n)=>fj.do(`tone`,e,t,n),paint:(e,t,n)=>{i5[t]&&F7(nbR[e].mesh.geometry,t,w8.bikepaint),NB.wear.body(nbR[e].mesh.geometry,n)},warp:(e,t,n)=>{Cj(),Object.assign(Z,i6(),cC(aj(),0),{s:e,u:t,v:n,gear:1,rpm:.1,time:Z.time,box:Fg()}),n>0&&wj(n,1+[1,2,3,4,5,6].findIndex(e=>n/sv[e]<.85)||6),a6(Z),Q.fade=1;for(let e=0;e<20;e++)TA.update(Z.s,C2(Z.s,Z.u,zO));Q.open=-1,Q.mode=`ride`,$.show(null),n>0&&rj.clear(e,50,90),fj.do(`open`,1,.25)}};NB.mp.wrap(rj);NB.pause=dM;NB.riding=()=>Q.mode==`ride`;NB.G=K;NB.save=n_;NB.files={next:()=>dj.next(),prev:()=>dj.prev(),play:()=>dj.toggle()};NB.hush=()=>dj.song&&!dj.paused&&dj.toggle();NB.vol=()=>fj.vol.mute?0:Math.min(1,Math.max(0,(fj.vol.master??1)*(+K.nbVol>=0?+K.nbVol:1)));NB.skySync=()=>$.sync();NB.resume=()=>Q.mode==`pause`&&$.act(`resume`);NB.S={get power(){return K.sfAdv?1:Math.min(1.5,Math.max(0,+K.speedFeel||0))}};for(let[e,t]of[[`view`,`sfView`],[`blur`,`sfBlur`],[`edge`,`sfEdge`],[`wind`,`sfWind`],[`shake`,`sfShake`]])Object.defineProperty(NB.S,e,{get:()=>K.sfAdv?Math.min(2,Math.max(0,+K[t]||0)):1});Object.defineProperty(NB.S,`from`,{get:()=>K.sfAdv?+K.sfFrom||0:100});Object.defineProperty(NB.S,`full`,{get:()=>K.sfAdv?+K.sfFull||300:300});NB.old!=null&&(K.speedFeel=NB.old,n_());var $=new DT({skins:',
   },
   {
     area: 'menu',
@@ -491,6 +491,30 @@ const PATCHES = [
     why: 'riders from outside: a visor round the front of the helmet',
     find: 't([[0,1.215,-.362,.106,.052],[0,1.212,-.392,.088,.046],[0,1.206,-.409,.055,.03]],`glass`,14)',
     put: 't([[0,1.232,-.262,.131,.02],[0,1.228,-.305,.1325,.042],[0,1.219,-.35,.12,.05],[0,1.208,-.395,.086,.047],[0,1.2,-.424,.042,.034]],`glass`,20)',
+  },
+  {
+    area: 'sound',
+    why: 'replay: heard from the camera, and slower in slow motion, begin',
+    find: 'fj.update({rain:',
+    put: 'fj.update(NB.replay.sound({rain:',
+  },
+  {
+    area: 'sound',
+    why: 'replay: heard from the camera, end',
+    find: 'dead:o,cars:Fk?[]:a}),',
+    put: 'dead:o,cars:Fk?[]:a})),',
+  },
+  {
+    area: 'sound',
+    why: 'replay: the engine farther away is quieter',
+    find: 'R(v.gain,t.lim?.22:t.cut?.16:1,n,',
+    put: 'R(v.gain,(t.lim?.22:t.cut?.16:1)*(t.nbg??1),n,',
+  },
+  {
+    area: 'sound',
+    why: 'replay: the game music does not jump with the camera',
+    find: 'Q.restarts,Z.rpm,Z.v)',
+    put: 'Q.restarts,Z.rpm,NB.replay.real(Z.v))',
   },
   {
     area: 'view',

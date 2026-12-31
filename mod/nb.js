@@ -100,7 +100,7 @@
     fovT: 0,
     // the same, eased over time so a crash or a restart does not snap
     fov(v) {
-      if (NB.replay?.on) return NB.replay.fov() - NB.G.fov;
+      if (NB.replay?.on && !NB.replay.saddle) return NB.replay.fov() - NB.G.fov;
       NB.skyTick();
       NB.wear.tick();
       const now = performance.now(),
@@ -110,7 +110,7 @@
       NB.fovNow += (NB.fovAt(v) - NB.fovNow) * (1 - Math.exp(-dt * 4));
       return NB.fovNow + NB.rd.fov();
     },
-    blur: v => 1 + 0.7 * part(v, 'blur') + NB.rd.blur(v),
+    blur: v => (1 + 0.7 * part(v, 'blur') + NB.rd.blur(v)) * (NB.replay?.on ? NB.replay.shutter() : 1),
     blurCap: v => 2 + 1.4 * part(v, 'blur') + 2 * NB.rd.blur(v),
     // share of the exposure the road beside the bike gets; the game itself uses .13
     edge: { value: 0.13 },

@@ -449,7 +449,7 @@
       { s: 6.5, h: 1.15, lag: 4, look: -9, lh: 0.9, side: -0.7 },
       { s: 0 },
     ]; // behind, low beside, from the front, from the saddle
-  mp.out = () => (NB.replay?.on ? 99 : mp.watch && SHOTS[mp.shot].s ? mp.watch : 0); // the camera is outside, without a cockpit
+  mp.out = () => (NB.replay?.on ? (NB.replay.saddle ? 0 : 99) : mp.watch && SHOTS[mp.shot].s ? mp.watch : 0); // the camera is outside, without a cockpit
   const target = () => (mp.watch && alone() ? mp.riders.find(r => r.id === mp.watch && r.on) : null);
   mp.follow = (X, dt) => {
     if (NB.replay?.on) return NB.replay.follow(X, dt);
@@ -1197,7 +1197,7 @@
   // the rider drawn by bike i, or null
   mp.show = i => {
     const film = NB.replay?.on, // a replay draws the player's own bike with the first of them
-      r = film ? !i && NB.replay.rider : mp.on && riding() && mp.riders[i];
+      r = film ? !i && !NB.replay.saddle && NB.replay.rider : mp.on && riding() && mp.riders[i];
     if (!r || !r.on || (!film && mp.watch === r.id && !mp.out())) return null;
     if (wear[i] != r.bike + r.wear) {
       wear[i] = r.bike + r.wear;

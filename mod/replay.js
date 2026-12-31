@@ -56,6 +56,12 @@
       gear: X.gear,
       thr: X.thr,
       brk: X.brk,
+      steer: X.steer || 0,
+      lift: X.lift || 0,
+      wp: X.wp || 0,
+      tuck: X.tuck || 0,
+      head: X.head || 0,
+      shift: X.cut > 0.01,
       down,
       cut: !was || Math.abs(me.s - was.s) > 25,
       cars: Float32Array.from(L),
@@ -99,8 +105,9 @@
       { n: 'Side', s: 0.9, h: 0.8, x: 2.9, look: 0, lh: 0.8, lag: 8, fov: 54, blur: 0.35 },
       { n: 'Drone', s: -10, h: 5, x: 0, look: 7, lh: 0.6, lag: 3, fov: 56, blur: 0.9 },
       { n: 'Roadside', stand: true, h: 1.2, lh: 0.8, lag: 9, blur: 0.12 },
+      { n: 'First person', saddle: true, s: 0, h: 1.2, x: 0, look: 9, lh: 1, lag: 9, fov: 70, blur: 1 },
     ],
-    TURN = [5, 1, 3, 0, 2, 4], // the order when the film cuts by itself
+    TURN = [5, 1, 6, 3, 0, 2, 4], // the order when the film cuts by itself
     SPEEDS = [0, 1, 0.5, 0.25, 0.1]; // 0: by itself
   const cam = { fresh: true };
   let rider = null,
@@ -114,7 +121,11 @@
     cuts = true, // the film changes the camera
     since = 0,
     saved = null,
+    heard = [], // the cars with their real speeds, for the sound
+    seenBy = null,
     lastS = 0;
+  // from the saddle a fall is not worth seeing: then the camera steps out behind the bike
+  const view = () => (SHOTS[shot].saddle && rider?.down ? SHOTS[0] : SHOTS[shot]);
 
   const find = t => {
     let a = 0,
@@ -134,10 +145,12 @@
       k = b == a ? 0 : clamp((at - a.t) / Math.max(b.t - a.t, 1e-3), 0, 1),
       road = NB.mp.road(),
       seen = new Set();
-    const slow = SHOTS[shot].blur * (rate || 0.05);
-    for (const key of ['s', 'u', 'v', 'vu', 'lean', 'rpm', 'thr']) rider[key] = mix(a[key], b[key], k);
-    rider.gear = a.gear;
     rider.down = a.down;
+    const slow = view().saddle ? 1 : view().blur * (rate || 0.05);
+    heard = [];
+    for (const key of ['s', 'u', 'v', 'vu', 'lean', 'rpm', 'thr', 'brk', 'steer', 'lift', 'wp', 'tuck', 'head']) rider[key] = mix(a[key], b[key], k);
+    rider.gear = a.gear;
+    rider.shift = a.shift;
     rider.flags = 1 | (a.brk > 0.1 ? 2 : 0);
     Object.assign(shown, rider, { v: rider.v * slow, vu: rider.vu * slow });
     const next = new Map();
@@ -167,6 +180,7 @@
         age: 9,
       });
       seen.add(c);
+      heard.push({ s: c.s, u: c.u, v: far ? -x[j + 4] : x[j + 4], big: look.hl > 5 });
       if (dt > 0) road.sway(c, dt, far);
     }
     for (const c of [...road.list, ...road.opp])
@@ -174,27 +188,31 @@
         c.on = false;
         c.s = -1e4;
       }
-    if (Math.abs(rider.s - lastS) > 25) cam.fresh = true;
+    const far = Math.abs(rider.s - lastS);
+    if (far > 25) cam.fresh = true;
+    if (far > 150) G().jump(Math.max(20, rider.s - 20)); // the road there has to be built first
     lastS = rider.s;
   }
 
   // the camera follows with a little delay and goes round cars, never through them
   function film_(dt) {
-    const c = SHOTS[shot],
-      b = rider;
+    const b = rider;
     since += dt;
-    if (cuts && !paused && since > (c.stand ? 5 : 4.5)) {
+    if (cuts && !paused && since > (SHOTS[shot].stand ? 5 : 4.5)) {
       // by night the bike is black from the front and from the side
       const list = G().time() == 'night' ? TURN.filter(i => !['Front', 'Side'].includes(SHOTS[i].n)) : TURN;
       change(list[(list.indexOf(shot) + 1) % list.length]);
     }
+    const now = view();
+    if (now != seenBy) cam.fresh = true;
+    seenBy = now;
     if (cam.fresh) {
+      G().cut(); // nothing of the picture before is mixed into the new one
       cam.u = b.u;
       cam.x = null;
       cam.stand = null;
     }
-    const k = cam.fresh ? 1 : 1 - Math.exp(-dt * SHOTS[shot].lag);
-    const now = SHOTS[shot];
+    const k = cam.fresh ? 1 : 1 - Math.exp(-dt * now.lag);
     if (now.stand) {
       if (cam.stand == null || b.s - cam.stand > 14 + b.v * 1.1 || cam.stand - b.s > 60 + b.v * 3) cam.stand = b.s + 18 + b.v * 1.3;
       Object.assign(cam, { s: cam.stand, y: 3.75 * G().lanes(cam.stand) + 1.1, h: now.h, tu: b.u, ts: b.s, th: now.lh });
@@ -235,7 +253,7 @@
     el.innerHTML = `<style>#nbreplay{position:fixed;left:0;right:0;bottom:0;z-index:99980;padding:46px 4vw 20px;background:linear-gradient(transparent,#05070ae0);color:#dfe6ec;font:17px Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;user-select:none}
 #nbreplay .l{position:relative;height:20px;cursor:pointer}#nbreplay .l::before,#nbreplay .p{content:"";position:absolute;left:0;top:8px;height:4px;width:100%;background:#ffffff38}#nbreplay .p{background:#e0452f;width:0}
 #nbreplay .l i{position:absolute;top:5px;width:3px;height:10px;margin-left:-1px;background:#ffd84a}#nbreplay .r{display:flex;gap:26px;margin-top:6px;align-items:baseline}#nbreplay b{color:#fff;font-weight:600}
-#nbreplay .k{margin-left:auto;color:#a9b6c1;font-size:15px}body.nbfilm #hud,body.nbfilm #pop{visibility:hidden}</style><div class="l"><div class="p"></div></div><div class="r"><b class="t"></b><span class="c"></span><span class="v"></span><span class="k">Space pause &nbsp; ← → 5 s &nbsp; ↑ ↓ speed &nbsp; Tab camera &nbsp; C cuts &nbsp; H hide &nbsp; Esc back</span></div>`;
+#nbreplay .k{margin-left:auto;color:#a9b6c1;font-size:15px}body.nbfilm #hud,body.nbfilm #pop{visibility:hidden}</style><div class="l"><div class="p"></div></div><div class="r"><b class="t"></b><span class="c"></span><span class="v"></span><span class="k">Space pause &nbsp; ← → 5 s &nbsp; ↑ ↓ speed &nbsp; Tab, 1–7 camera &nbsp; C cuts &nbsp; H hide &nbsp; Esc back</span></div>`;
     const line = el.querySelector('.l'),
       to = e => {
         const r = line.getBoundingClientRect();
@@ -252,7 +270,7 @@
   function show() {
     const a = film[0].t,
       len = Math.max(film.at(-1).t - a, 0.1),
-      text = [clockText(at - a) + ' / ' + clockText(len), SHOTS[shot].n + (cuts ? ', changes by itself' : ''), paused ? 'Paused' : speed ? `Speed ${SPEEDS[speed] * 100}%` : rate < 0.95 ? 'Slow motion' : 'Speed by itself'];
+      text = [clockText(at - a) + ' / ' + clockText(len), SHOTS[shot].n + (cuts ? ', changes by itself' : ''), paused ? (at >= film.at(-1).t ? 'The end, Space plays it again' : 'Paused') : speed ? `Speed ${SPEEDS[speed] * 100}%` : rate < 0.95 ? 'Slow motion' : 'Speed by itself'];
     el.querySelector('.p').style.width = ((at - a) / len) * 100 + '%';
     if (text.join() == drawn) return;
     drawn = text.join();
@@ -263,6 +281,43 @@
     cam.fresh = true;
   }
 
+  // ---- the sound, heard from the camera. o: what the game would play for the bike that only marks the place on the road ----
+  // how loud the bike is there, 1 beside it
+  const near = () => (view().saddle ? 1 : Math.min(1, 6 / (1 + Math.hypot(cam.s - rider.s, cam.y - rider.u, cam.h - 0.8))));
+  function sound(o) {
+    if (!R.on || !rider) return o;
+    if (paused) return { ...o, dead: true, rpm: 0.1, thr: 0, v: 0, nbw: 1, cut: false, lim: false, near: null, gust: null, cars: [] };
+    const c = view(),
+      b = rider,
+      low = rate < 1 ? rate ** 0.6 : 1, // slow motion sounds deeper, but not as deep as it is slow: the engine would only rumble
+      here = c.saddle ? b.s : cam.s,
+      side = c.saddle ? b.u : cam.y,
+      own = c.stand ? 0 : b.v,
+      gone = b.s - here,
+      pitch = c.stand ? 343 / (343 + (b.v * low * gone) / Math.hypot(gone, b.u - side, 1)) : 1,
+      all = c.stand ? [...heard, { s: b.s, u: b.u, v: b.v }] : heard;
+    return {
+      ...o,
+      dead: b.down,
+      rpm: b.rpm * low * pitch,
+      // a bike far away does not crackle in the ear
+      thr: near() < 0.5 ? Math.max(b.thr, 0.12) : b.thr,
+      nbg: near() ** 0.9,
+      cut: b.shift,
+      lim: false,
+      v: own * low * (c.saddle ? 1 : 0.6),
+      nbw: c.saddle ? NB.wind(b.v) : 1,
+      near: c.saddle ? o.near : null,
+      gust: c.saddle ? o.gust : null,
+      up: c.saddle ? o.up : 0,
+      lean: c.saddle ? b.lean : 0,
+      cars: all
+        .map(x => ({ big: x.big, d: x.s - here, l: x.u - side, rv: (own - x.v) * low }))
+        .sort((p, q) => p.d * p.d + p.l * p.l - q.d * q.d - q.l * q.l)
+        .slice(0, 3),
+    };
+  }
+
   // ---- begin and end ----
   const plain = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v === null || typeof v != 'object')),
     ready = () => film.length > 90 && !NB.mp.on;
@@ -271,6 +326,7 @@
     const road = NB.mp.road();
     saved = { X: plain(G().X), list: road.list.map(c => ({ ...c })), opp: road.opp.map(c => ({ ...c })), frozen: road.frozen, n: road.list.length, o: road.opp.length };
     road.frozen = true;
+    G().calm(); // no gear change, slide or wheelie of the paused moment stays in the sound or the picture
     rider = Object.assign(new NB.mp.Rider(99, ''), { on: true, bike: G().bike(), wear: NB.wear?.code() || '' });
     shown = new NB.mp.Rider(99, '');
     marks = highlights(film);
@@ -365,31 +421,45 @@
       const want = SPEEDS[speed] || auto(at, marks);
       rate = paused ? 0 : want;
       const end = film.at(-1).t;
+      const was = at;
       at = Math.min(end, at + dt * rate);
+      if (marks.some(m => m.crash && m.t > was && m.t <= at)) G().fall(1, { soft: rate < 0.5 ? 1 : 0, far: near() });
       if (at >= end) paused = true;
       place(dt * rate);
       film_(dt);
-      const v = shown.v;
+      const v = shown.v,
+        r = rider;
       Object.assign(X, {
-        s: Math.max(20, Math.min(rider.s, cam.s) - 18),
-        u: 5.6,
+        time: saved.X.time + at - film[0].t, // shaking and rain slow down and stop with the film
+        cut: 0,
+        lim: 0,
+        ax: 0,
+        lw: 0,
+        ...(R.saddle
+          ? { s: r.s, u: r.u, lean: r.lean, psi: Math.atan2(r.vu, Math.max(8, r.v)), lift: r.lift, wp: r.wp, tuck: r.tuck, head: r.head }
+          : { s: Math.max(20, Math.min(r.s, cam.s) - 18), u: 5.6, lean: 0, psi: 0, lift: 0, wp: 0 }),
         v,
-        lean: 0,
-        psi: 0,
         gear: rider.gear,
         rpm: rider.down ? 0.1 : rider.rpm,
         eng: rider.down ? 0.1 : rider.rpm,
         thr: rider.down ? 0 : rider.thr,
-        brk: 0,
-        steer: 0,
+        brk: R.saddle ? r.brk : 0,
+        steer: R.saddle ? r.steer : 0,
       });
       return true;
     },
+    get saddle() {
+      return !!rider && !!view().saddle;
+    },
+    // how long the shutter is open: from the saddle all speeds are the real ones, so slow motion shortens it
+    shutter: () => (R.saddle ? rate : 1),
+    real: v => (R.on ? rider.v : v),
+    sound,
     // degrees. The camera at the roadside zooms in on a bike far away and opens as it comes past
-    fov: () => (SHOTS[shot].stand ? clamp(320 / Math.max(Math.abs(cam.stand - rider.s), 4), 24, 62) : SHOTS[shot].fov),
+    fov: () => (view().stand ? clamp(320 / Math.max(Math.abs(cam.stand - rider.s), 4), 24, 62) : view().fov),
     // the headlight sits on the bike in the film, not on the camera. p: its place, seen from the eye
     lamp(p, eye, place) {
-      if (!R.on) return;
+      if (!R.on || R.saddle) return;
       const l = place(Math.max(1, rider.s + 0.7), rider.u, 0.8);
       p.set(l.x - eye.x, l.y - eye.y, l.z - eye.z);
     },
@@ -399,7 +469,7 @@
         x = l.x - p.x,
         y = l.y - p.y,
         z = l.z - p.z;
-      e.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), SHOTS[shot].stand || SHOTS[shot].n == 'Side' ? 0 : -rider.lean * (SHOTS[shot].s > 0 ? -0.1 : 0.16), 'YXZ');
+      e.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), view().stand || view().n == 'Side' ? 0 : -rider.lean * (view().s > 0 ? -0.1 : 0.16), 'YXZ');
       q.setFromEuler(e);
       return p;
     },
@@ -433,6 +503,8 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat && !/^Arrow(Left|Right)/.test(e.code)) return;
+      const n = /^Digit([1-7])$/.exec(e.code);
+      if (n) R.camera(n[1] - 1);
       DO[e.code]?.();
     },
     true,
