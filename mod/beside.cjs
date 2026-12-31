@@ -1,6 +1,6 @@
 // The music beside the modded game: a small program of its own, with internet, a window for SoundCloud (F8) and an ear for the Spotify app.
 // Nothing of it can be reached from the modded window but three buttons. It ends when the game does.
-const { app, BrowserWindow, net: web_ } = require('electron'),
+const { app, BrowserWindow, WebContentsView, net: web_ } = require('electron'),
   net = require('net'),
   hosts = require('./hosts.cjs'),
   site = require('./site.cjs'),
@@ -14,6 +14,7 @@ app.setPath('userData', dir); // the login of the normal game counts here too: t
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let sock = null,
   win = null,
+  view = null,
   sent = '',
   sentCover = '',
   cover = { from: '', data: '' };
@@ -36,9 +37,9 @@ const heard = (who, x) => {
 };
 const spotify = require('./spotify.cjs')(x => heard('sp', x));
 const run = async code => {
-  if (!code || !win || win.isDestroyed()) return null;
+  if (!code || !view || view.webContents.isDestroyed()) return null;
   try {
-    return await win.webContents.executeJavaScript(code, true);
+    return await view.webContents.executeJavaScript(code, true);
   } catch {
     return null;
   }
@@ -62,50 +63,99 @@ async function read() {
   }
   heard('sc', { ...x, cover: cover.data });
 }
+// The music page lies over the game like a page of the game: no frame, same place, same size, a bar on top. Only the picture of it is in the game, the program is not.
+const BAR = 56,
+  BACK = 'https://back.invalid/',
+  HEAD =
+    'data:text/html;charset=utf-8,' +
+    encodeURIComponent(
+      `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><style>body{margin:0;height:${BAR}px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#090c10;color:#fff;font:600 22px "Segoe UI",sans-serif;box-sizing:border-box;user-select:none}a{padding:8px 18px;border-radius:4px;background:#1f2831;color:#fff;font-size:17px;text-decoration:none}a:hover,a:focus{background:#2f3b47;outline:none}</style>Music<a href="${BACK}" draggable="false">Return to game (F8)</a>`,
+    );
+let at = { x: 100, y: 100, width: 1280, height: 800 },
+  had = false, // the focus, since it was opened
+  over = false;
+const lay = () => {
+  if (!win || win.isDestroyed()) return;
+  win.setBounds(at);
+  view.setBounds({ x: 0, y: BAR, width: at.width, height: Math.max(0, at.height - BAR) });
+};
+const place = b => {
+  const n = ['x', 'y', 'width', 'height'].map(k => Math.round(b?.[k]));
+  if (n.every(Number.isFinite) && n[2] > 200 && n[3] > 200) at = { x: n[0], y: n[1], width: n[2], height: n[3] };
+  lay();
+};
 const back = () => {
   win?.hide();
   put({ back: true });
 };
-let over = false;
+const f8 = c =>
+  c.on('before-input-event', (e, i) => {
+    if (i.type != 'keyDown' || i.code != 'F8') return;
+    e.preventDefault();
+    back();
+  });
+function open() {
+  win = new BrowserWindow({
+    ...at,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    roundedCorners: false,
+    show: false,
+    backgroundColor: '#090c10',
+    title: 'Music',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  win.removeMenu();
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => {
+    e.preventDefault();
+    if (e.url == BACK) back();
+  });
+  win.loadURL(HEAD);
+  view = new WebContentsView({
+    webPreferences: { session: web.session(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  view.setBackgroundColor('#121212');
+  win.contentView.addChildView(view);
+  const c = view.webContents;
+  web.guard(c);
+  web.firstVisit(c);
+  f8(c);
+  f8(win.webContents);
+  win.on('close', e => {
+    if (over) return;
+    e.preventDefault(); // the music plays on
+    back();
+  });
+  // over the game only while somebody uses it: another program comes to the front as always
+  win.on('focus', () => {
+    had = true;
+    win.setAlwaysOnTop(true);
+  });
+  win.on('blur', () => win.setAlwaysOnTop(false));
+  c.loadURL('https://soundcloud.com/discover').catch(() => {});
+  setInterval(read, 1000);
+}
 function show() {
-  if (win && !win.isDestroyed()) {
-    if (win.isVisible()) return back();
-  } else {
-    win = new BrowserWindow({
-      width: 1280,
-      height: 860,
-      show: false,
-      autoHideMenuBar: true,
-      backgroundColor: '#111111',
-      title: 'Music, F8 goes back to the game',
-      webPreferences: { session: web.session(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
-    });
-    win.removeMenu();
-    win.on('page-title-updated', e => e.preventDefault());
-    win.on('close', e => {
-      if (over) return;
-      e.preventDefault(); // the music plays on
-      back();
-    });
-    web.guard(win.webContents);
-    web.firstVisit(win.webContents);
-    win.webContents.on('before-input-event', (e, i) => {
-      if (i.type != 'keyDown' || i.code != 'F8') return;
-      e.preventDefault();
-      back();
-    });
-    win.loadURL('https://soundcloud.com/discover').catch(() => {});
-    setInterval(read, 1000);
-  }
-  win.setAlwaysOnTop(true); // over the game, which may fill the screen
+  if (!win) open();
+  else if (win.isVisible() && (win.isFocused() || !had)) return back();
+  had = false;
+  lay();
+  win.setAlwaysOnTop(true);
   win.show();
   win.focus();
+  view.webContents.focus();
 }
 const end = () => {
   if (over) return;
   over = true;
   spotify.stop();
-  win?.webContents.setAudioMuted(true);
+  view?.webContents.setAudioMuted(true);
   // a fresh login is written down before the end, but the normal game may be waiting
   const kept = app.isReady() ? web.session().cookies.flushStore() : Promise.resolve();
   Promise.race([kept.catch(() => {}), new Promise(r => setTimeout(r, 800))]).then(() => app.exit(0));
@@ -119,6 +169,7 @@ app.whenReady().then(() => {
   sock.on(
     'data',
     S.lines(x => {
+      if (x.at) place(x.at);
       if (x.show) return show();
       const n = S.button(x.press);
       if (!n) return;

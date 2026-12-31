@@ -15,6 +15,8 @@ let win = null,
 const pipe = '\\\\.\\pipe\\nbplus-' + randomBytes(16).toString('hex'),
   put = x => sock?.write(JSON.stringify(x) + '\n'),
   mine = e => win && !win.isDestroyed() && e.senderFrame && e.senderFrame === win.webContents.mainFrame && e.senderFrame.url.startsWith('app://game/modded.html'),
+  // where the game is on the screen: the music lies exactly over it
+  place = () => win.getContentBounds(),
   tell = x => {
     if (win && !win.isDestroyed()) win.webContents.send('nbp:song', x);
   };
@@ -22,7 +24,7 @@ const server = net.createServer(c => {
   if (sock) return c.destroy();
   sock = c;
   c.setEncoding('utf8');
-  if (wanted) put({ show: true });
+  if (wanted) put({ show: true, at: place() });
   wanted = false;
   c.on('error', () => {});
   c.on('close', () => {
@@ -59,12 +61,13 @@ ipcMain.on('nbp:press', (e, n) => {
 app.on('browser-window-created', (_, w) => {
   if (win) return;
   win = w;
+  for (const e of ['move', 'resize', 'enter-full-screen', 'leave-full-screen']) w.on(e, () => put({ at: place() }));
   // heard before the page, so no mod can open or close the music window
   w.webContents.on('before-input-event', (e, i) => {
     if (i.type != 'keyDown' || i.code != 'F8') return;
     e.preventDefault();
     start();
-    if (sock) put({ show: true });
+    if (sock) put({ show: true, at: place() });
     else wanted = true;
   });
 });

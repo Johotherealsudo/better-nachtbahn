@@ -49,7 +49,7 @@ Three things of the mod are gone, because the game has them now: the volume of r
 **Settings, Mods, Start modded** opens the game's own window for mods. Better Nachtbahn Plus works together with it since 4.1:
 
 1. Put the ZIP of the small [Better Nachtbahn](https://github.com/Johotherealsudo/better-nachtbahn) 3.1 or newer into the mods, next to any others you like. It brings the speed feel, skies, outfits and computer riders into that window, and the song onto the phone.
-2. Press **Start modded**. **F8** opens SoundCloud in a window of its own, F8 again goes back to the ride. The Spotify app shows up by itself.
+2. Press **Start modded**. **F8** opens SoundCloud over the game, F8 again goes back to the ride. The Spotify app shows up by itself.
 3. **K** is the next song, **J** the one before, **I** pauses. On the controller: the cross and Y. Keys and the look of the phone are in the mod menu (G).
 
 Online rides stay in the normal window. In the window for mods they would give code of strangers a way out to the internet.
