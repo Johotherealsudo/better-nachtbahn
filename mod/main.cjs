@@ -330,19 +330,24 @@ require('./signal.cjs').install(
 // ---- start the game with the mod's changes ----
 const GAME = path.join(process.resourcesPath, 'game.asar'),
   served = new Map();
-function change() {
-  const { PATCHES, INDEX, patch } = require('./patches.cjs'),
-    dist = path.join(GAME, 'dist'),
-    names = fs.readdirSync(path.join(dist, 'assets'));
-  const one = re => {
-    const f = names.filter(n => re.test(n));
-    if (f.length != 1) throw new Error('unknown game files');
-    return 'assets/' + f[0];
+// The files are asked from the game itself. The ZIP version may show newer ones than those it was unpacked with: a signed data file in AppData brings
+// them. So the mod changes what is really shown, and never mixes two versions.
+async function change(answer) {
+  const { PATCHES, INDEX, patch } = require('./patches.cjs');
+  const read = async f => {
+    const r = await answer(new Request('app://game/' + f));
+    if (!r.ok) throw new Error('unknown game files');
+    return r.text();
   };
-  const out = [
-    [one(/^main-.*\.js$/), PATCHES],
-    ['index.html', INDEX],
-  ].map(([f, list]) => ['/' + f, patch(fs.readFileSync(path.join(dist, f), 'utf8'), list)]);
+  const index = await read('index.html'),
+    scripts = [...new Set(index.match(/assets\/[\w-]+\.js/g))];
+  const names = [...new Set((await Promise.all(scripts.map(read))).concat(index).flatMap(s => s.match(/(?<![\w-])main-[\w-]+\.js/g) || []))];
+  if (names.length != 1) throw new Error('unknown game files');
+  const main = 'assets/' + names[0],
+    out = [
+      ['/' + main, patch(await read(main), PATCHES)],
+      ['/index.html', patch(index, INDEX)],
+    ];
   for (const [f, text] of out) served.set(f, text);
   served.set('/', served.get('/index.html'));
   for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'mp.js'])
@@ -350,9 +355,14 @@ function change() {
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }
 const info = JSON.parse(fs.readFileSync(path.join(GAME, 'package.json'), 'utf8'));
-// The ZIP version of the game loads newer data files and would mix them with the mod's files, which fit exactly one version. Told that it is a
-// portable copy, it uses its own files only. The installed version (it has app-update.yml) updates itself as a whole and is left alone.
-if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) process.env.PORTABLE_EXECUTABLE_FILE ||= process.execPath;
+// the version the player sees: in the ZIP version that of the data file, known as soon as the first file has been served
+const shown = () => {
+  try {
+    return require(path.join(GAME, 'electron', 'fresh.cjs')).version();
+  } catch {
+    return info.version;
+  }
+};
 app.setVersion(info.version);
 app.setAppPath(GAME);
 // the update button: get, look (asked by the player), quiet (once per start) and go
@@ -360,44 +370,46 @@ const up = require('./update.cjs')({
   app,
   net,
   now: require('./package.json').version,
-  game: info.version,
+  game: shown,
   tell: x => {
     for (const w of BrowserWindow.getAllWindows())
       if (w.webContents.getURL().startsWith('app://game/index.html')) w.webContents.send('nb:up', x);
   },
 });
-try {
-  change();
-  const handle = protocol.handle.bind(protocol);
-  protocol.handle = (scheme, answer) =>
-    handle(
-      scheme,
-      scheme != 'app'
-        ? answer
-        : async q => {
-            const u = new URL(q.url);
-            if (u.host == 'game' && u.pathname == '/nbcover') {
-              const from = hosts.cover(u.searchParams.get('u') || ''),
-                p = from && (await picture(from).catch(() => null));
-              return p
-                ? new Response(p.b, { headers: { 'content-type': p.type, 'cache-control': 'private, max-age=86400' } })
-                : new Response(null, { status: 404 });
-            }
-            const text = u.host == 'game' && served.get(u.pathname);
-            if (!text) return answer(q);
-            const base = await answer(new Request('app://game/index.html')),
-              headers = new Headers(base.headers);
-            headers.set('content-type', /\.js$/.test(u.pathname) ? 'text/javascript' : 'text/html');
-            return new Response(text, { headers });
-          },
-    );
-  ipcMain.handle('nb:up', (e, d) =>
-    !isGame(e) ? null : d == 'look' ? up.look(true) : d == 'quiet' ? up.look(false) : d == 'go' ? up.go() : up.get(),
+let ready = null; // the changes are made once, before the first file goes out
+const handle = protocol.handle.bind(protocol);
+protocol.handle = (scheme, answer) =>
+  handle(
+    scheme,
+    scheme != 'app'
+      ? answer
+      : async q => {
+          const u = new URL(q.url);
+          // the small loading window does not wait
+          if (u.host == 'game' && !u.pathname.startsWith('/launch/')) await (ready ??= change(answer).catch(misfit));
+          if (u.host == 'game' && u.pathname == '/nbcover') {
+            const from = hosts.cover(u.searchParams.get('u') || ''),
+              p = from && (await picture(from).catch(() => null));
+            return p
+              ? new Response(p.b, { headers: { 'content-type': p.type, 'cache-control': 'private, max-age=86400' } })
+              : new Response(null, { status: 404 });
+          }
+          const text = u.host == 'game' && served.get(u.pathname);
+          if (!text) return answer(q);
+          const base = await answer(new Request('app://game/index.html')),
+            headers = new Headers(base.headers);
+          headers.set('content-type', /\.js$/.test(u.pathname) ? 'text/javascript' : 'text/html');
+          return new Response(text, { headers });
+        },
   );
-  app
-    .whenReady()
-    .then(() => session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'bridge.cjs') }));
-} catch (e) {
+ipcMain.handle('nb:up', (e, d) =>
+  !isGame(e) ? null : d == 'look' ? up.look(true) : d == 'quiet' ? up.look(false) : d == 'go' ? up.go() : up.get(),
+);
+app
+  .whenReady()
+  .then(() => session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'bridge.cjs') }));
+// the mod does not fit: the game's own files go out, and a window tells it
+function misfit(e) {
   served.clear();
   // the game's window, as soon as it can be seen
   const host = async () => {
@@ -407,6 +419,6 @@ try {
       await new Promise(r => setTimeout(r, 300));
     }
   };
-  app.whenReady().then(() => require('./misfit.cjs')({ dialog, up, game: info.version, why: e.message, host }));
+  app.whenReady().then(() => require('./misfit.cjs')({ dialog, up, game: shown(), made: require('./package.json').nachtbahn, why: e.message, host }));
 }
 require(path.join(GAME, info.main));

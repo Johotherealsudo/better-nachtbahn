@@ -2,7 +2,7 @@
 const newer = require('./update.cjs').newer;
 const BUTTONS = ['Update the mod', 'Play without the mod'];
 
-module.exports = async ({ dialog, up, game, why, host }) => {
+module.exports = async ({ dialog, up, game, made, why, host }) => {
   // it belongs to the game's window, or it could lie unseen behind it
   const over = [await host()].filter(Boolean);
   const ask = (message, detail, buttons) =>
@@ -16,6 +16,14 @@ module.exports = async ({ dialog, up, game, why, host }) => {
       cancelId: buttons.length - 1,
       noLink: true,
     });
+  if (made && newer(made, game)) {
+    await ask(
+      `The mod needs NACHTBAHN ${made}. This is ${game}.`,
+      'Update the game first: Settings, Game, Check for updates. After that the mod works. Until then the game runs without it.',
+      ['OK'],
+    );
+    return 'game first';
+  }
   let message = `The mod does not fit NACHTBAHN ${game}.`,
     detail = `The game runs without the mod for now. “Update the mod” looks for a version that fits. If there is one, the game closes, the mod is installed and the game opens again.\n\n${why}`;
   if (up.get().state == 'broken') message = 'The mod could not be updated. The game runs without it for now.';
