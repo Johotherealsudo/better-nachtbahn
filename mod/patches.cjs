@@ -254,6 +254,18 @@ const PATCHES = [
     put: 'uniform sampler3D lut;uniform float nbO;uniform vec3 ck,far;',
   },
   { area: 'view', why: 'ride cam: the lens, value', find: 'this.mFin=t({lut:n(),', put: 'this.mFin=t({nbO:NB.rd.lens,lut:n(),' },
+  {
+    area: 'view',
+    why: 'Real light: one more step between the finished scene and its motion blur',
+    find: 'let u=this.mBlur.uniforms;u.tC.value=l,',
+    put: 'l=NB.real.step(this,l,t,o);let u=this.mBlur.uniforms;u.tC.value=l,',
+  },
+  {
+    area: 'view',
+    why: 'Real light: the dry road is marked too, as the wet one is',
+    find: 'gl_FragColor.a=1.-.0075*wet_*pv;',
+    put: 'gl_FragColor.a=1.-.0075*wet_*pv;\n#else\ngl_FragColor.a=1.-.0015*pv;',
+  },
   { area: 'view', why: 'more colour looks', find: 'i9=new Map;function a9(', put: 'i9=new Map;NB.looks(I7,r9);function a9(' },
   {
     area: 'menu',
@@ -295,7 +307,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Speed feel does not rebuild the picture',
     find: '[`move`,`shake`,`calmCrash`,',
-    put: '[`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
+    put: '[`nbReal`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
   },
   {
     area: 'menu',
@@ -382,13 +394,13 @@ const PATCHES = [
     area: 'menu',
     why: 'More plants in Settings, Graphics',
     find: '{k:`tex`,t:`pick`,n:`Texture quality`,',
-    put: '{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
+    put: '{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`Soft shade in corners, under cars and between plants, light that streams past the trees, and the glow of a real lens.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`tex`,t:`pick`,n:`Texture quality`,',
   },
   {
     area: 'menu',
     why: 'Reset to default on the Graphics page resets Foliage',
     find: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];',
-    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
+    put: 'for(let e of[`look`,`grain`,`bikeview`])K[e]=Dg.graphics[e];K.nbReal=`real`;K.nbGreen!=`original`&&(K.nbGreen=`original`,this.onChange(`nbGreen`));',
   },
   {
     area: 'menu',
@@ -504,7 +516,7 @@ const PATCHES = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbGreen:`original`,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbReal:`real`,nbGreen:`original`,rode:!1,' },
 ];
 // the file that holds the first values of the settings
 function patch(src, list = PATCHES) {
@@ -520,7 +532,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, INDEX, patch };
