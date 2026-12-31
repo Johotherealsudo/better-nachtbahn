@@ -131,7 +131,8 @@ vec3 nbGlove(vec3 c,vec3 p){if(nbG1.a<.5)return c;return mix(nbG1.rgb,nbG2,max(s
           i = j;
         }
         let b = h;
-        while (b > 0 && h - b < 325 && same(b - 1, h - 1)) b--;
+        // back and collar have 814 points, measured in the game
+        while (b > 0 && h - b < 814 && same(b - 1, h - 1)) b--;
         d.nbRuns = runs.length >= 6 ? [[[b, h], runs[2]], [runs[3]], [runs[4]]] : [];
       }
       const c = wear.check(code);

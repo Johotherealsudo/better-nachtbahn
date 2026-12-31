@@ -307,6 +307,17 @@
 
   const mp = (NB.mp = {
     Rider,
+    // a limb is a row of rings [x, y, z, width, height]: two more between each pair, on a soft curve
+    smooth(rings) {
+      const all = rings.map(r => [...r.slice(0, 4), r[4] ?? r[3]]),
+        out = [];
+      for (let i = 0; i < all.length - 1; i++) {
+        const [a, b, c, d] = [all[Math.max(0, i - 1)], all[i], all[i + 1], all[Math.min(all.length - 1, i + 2)]];
+        for (const t of [0, 1 / 3, 2 / 3])
+          out.push(b.map((v, k) => v + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k])))));
+      }
+      return [...out, all.at(-1)];
+    },
     Bot,
     LEVEL,
     gap,

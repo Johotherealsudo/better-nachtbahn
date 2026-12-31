@@ -707,3 +707,12 @@ test('preset codes: there and back, and nothing else gets in', () => {
   expect(NB.presets.read(NB.presets.code()).nbSky).toBe('original');
   [NB.G, NB.skies, NB.save] = was;
 });
+test('riders from outside: soft limbs through the same rings, faces outwards', () => {
+  const rings = [[0, 0, 0, 0.1], [0, 1, 0, 0.2, 0.1], [0, 2, 1, 0.1]],
+    out = NB.mp.smooth(rings);
+  expect(out.length).toBe(7);
+  expect([out[0], out[3], out[6]]).toEqual([[0, 0, 0, 0.1, 0.1], [0, 1, 0, 0.2, 0.1], [0, 2, 1, 0.1, 0.1]]);
+  expect(out.flat().every((v: number) => Number.isFinite(v))).toBe(true);
+  // the three patches that turn the faces belong together
+  expect(PATCHES.filter((p: any) => /^riders from outside/.test(p.why)).length).toBe(5);
+});
