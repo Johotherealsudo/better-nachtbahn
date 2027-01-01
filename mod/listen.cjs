@@ -25,7 +25,8 @@ const HF = 'https://huggingface.co/onnx-community/whisper-base_timestamped/resol
   ALL = FILES.reduce((n, f) => n + f[2], 0),
   TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WINDOW = 12, // seconds the model hears at once
-  EVERY = 4000;
+  EVERY = 4000,
+  IDLE = 60000;
 // the language of a text, told by its letters and its small words
 function tongue(text) {
   const t = ' ' + String(text).replace(/[[<][^\]>]*[\]>]/g, ' ').toLowerCase().replace(/[^\p{L}']+/gu, ' ') + ' ',
@@ -65,6 +66,10 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     now = null, // the song
     timer = null,
     busy = false,
+    took = 0, // ms for the last window
+    used = 0, // when it was needed last
+    rest = 0, // on a slow PC it pauses twice as long as it took
+
     noted = null,
     last = '',
     sentText = '';
@@ -229,20 +234,28 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     say();
   }
   async function step() {
-    const s = now;
+    const s = now,
+      need = s && !s.paused && s.from == 'sc' && !s.full && (s.follow || s.plain || s.tries);
+    // nothing to hear for a minute: the model gives its memory back
+    if (need) used = Date.now();
+    else if (win && !busy && Date.now() - used > IDLE) shut();
     if (now?.calm > 4 && (now.skip = !now.skip)) return; // it fits for a while: half as often
-    if (!on || busy || ear != 'ready' || !s || s.paused || s.from != 'sc' || s.full || !(s.follow || s.plain || s.tries)) return;
+    if (!on || busy || Date.now() < rest || ear != 'ready' || !s || s.paused || s.from != 'sc' || s.full || !(s.follow || s.plain || s.tries)) return;
     busy = true;
     try {
       await (awake || open());
       const x = await sound(site.listen(WINDOW));
       if (now != s || !x || !(x.to - x.from > 6) || !(x.loud > 0.004) || x.to <= s.to + 1) return;
+      const began = Date.now();
       const got = await win.webContents.executeJavaScript(`window.hear(${JSON.stringify(String(x.sound).replace(/[^A-Za-z0-9+/=]/g, ''))},'${s.language || tongue(s.plain || s.tries[0].base)}')`);
+      took = Date.now() - began;
+      rest = took > 1000 ? Date.now() + Math.min(20000, took * 2) : 0;
       if (now != s || !Array.isArray(got)) return;
       const heard = got.filter(w => typeof w?.[0] == 'string' && Number.isFinite(w[1])).map(([w, t]) => [w, x.from + t]);
       // heard from the start on? Only then the times count for the whole song
       if (s.to == null) s.first = x.from;
-      s.gap ||= s.to != null && x.from > s.to + 1;
+      // a jump of the player. Between two looks it is silent for up to 20 s when all fits, for words without times every second counts
+      s.gap ||= s.to != null && x.from > s.to + (s.plain && !s.follow && !s.tries ? 4 : 20);
       s.to = x.to;
       if (s.tries) {
         for (const t of s.tries) t.hits += t.follow.hear(x.from, x.to, heard);
@@ -353,7 +366,7 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
       clearInterval(timer);
       shut();
     },
-    at: () => now && { state: now.state, ear, to: now.to, hits: now.hits, found: now.found, full: now.full },
+    at: () => now && { state: now.state, ear, to: now.to, hits: now.hits, found: now.found, took, full: now.full },
   };
 };
 Object.assign(module.exports, { tongue, FILES });

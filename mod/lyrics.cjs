@@ -138,10 +138,22 @@ function bare(list, title, dur, who) {
     })?.plainLyrics || ''
   );
 }
+const GAP = 120; // ms between two questions
 module.exports = net => {
   const known = new Map();
-  const get = async words => {
-    const r = await net.fetch(HOST + 'search?' + new URLSearchParams(words), { credentials: 'omit', signal: AbortSignal.timeout(12000) });
+  // The service is free and answers no more when it is asked too quickly (somebody skips through songs): one question after the other, and a second try after a pause
+  let line = Promise.resolve();
+  const get = words => {
+    const mine = line.then(() => load(HOST + 'search?' + new URLSearchParams(words)));
+    line = mine.catch(() => {}).then(() => new Promise(r => setTimeout(r, GAP)));
+    return mine;
+  };
+  const load = async (u, again = true) => {
+    const r = await net.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(12000) });
+    if (again && (r.status == 429 || r.status >= 500)) {
+      await new Promise(f => setTimeout(f, Math.min(10, Math.max(2, +r.headers?.get('retry-after') || 0)) * 1000));
+      return load(u, false);
+    }
     if (!r.ok) throw Error('status ' + r.status);
     const t = await r.text();
     if (t.length > 3e6) throw Error('size');

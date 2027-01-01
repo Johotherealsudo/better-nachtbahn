@@ -88,7 +88,7 @@ const ready = () => {
   return dir;
 };
 const song = { title: 'Song (sped up)', artist: 'x', dur: 130, paused: false, from: 'sc' };
-const run = async (dir: string, answer: any, at: (t: number) => number, end: number, s: any = song) => {
+const run = async (dir: string, answer: any, at: (t: number) => number, end: number, s: any = song, stride = (to: number) => 4) => {
   let to = 12,
     sounds = 0;
   const said: any[] = [],
@@ -96,7 +96,7 @@ const run = async (dir: string, answer: any, at: (t: number) => number, end: num
   l.on(true);
   l.song(s);
   await Bun.sleep(5);
-  for (; to < end; to += 4) {
+  for (; to < end; to += stride(to)) {
     heard = window_(to, at).map(([w, t]) => [w, t - (to - 12)]); // the model counts from the start of its window
     await l.step();
     await l.step(); // every second one is left out when it fits for a while
@@ -121,6 +121,13 @@ test('listening: a remix is found out once and is right from the first second th
   const note = readFileSync(join(dir, 'nb-listen', 'songs.json'), 'utf8');
   expect(note.includes(lines[3].w[0])).toBe(false);
 });
+test('listening: the pauses between two looks do not keep the times from being noted, a jump of the player does', async () => {
+  for (const [far, kept] of [[16, true], [60, false]] as [number, boolean][]) {
+    const dir = ready();
+    await run(dir, { base: text, rate: 1, sure: false }, t => t * 0.8 + 2, 130, song, to => (to > 40 ? far : 4));
+    expect(require('fs').existsSync(join(dir, 'nb-listen', 'songs.json'))).toBe(kept);
+  }
+});
 test('listening: of several songs with one name the one that is heard is taken', async () => {
   const other = text.replace(/>[a-z]+/g, '>other'),
     r = await run(ready(), { guesses: [{ base: other, rate: 1 }, { base: text, rate: 1 }] }, t => t, 60);
@@ -144,6 +151,28 @@ test('listening: switched off, or with the Spotify app, no sound is asked for', 
   await l.step();
   expect(sounds).toBe(0);
   l.close();
+});
+test('listening: the model gives its memory back when there is nothing to hear', async () => {
+  let closed = 0;
+  const was = Win.prototype.destroy,
+    clock = Date.now;
+  Win.prototype.destroy = () => void closed++;
+  let to = 12;
+  const l = make({ net: {}, dir: ready(), ask: async () => ({ text }), tell() {}, sound: async () => ({ from: to - 12, to, loud: 0.2, sound: 'AAAA' }) });
+  l.on(true);
+  l.song(song);
+  await Bun.sleep(5);
+  heard = [];
+  await l.step();
+  l.song({ ...song, paused: true });
+  await l.step();
+  expect(closed).toBe(0);
+  Date.now = () => clock() + 61000;
+  await l.step();
+  Date.now = clock;
+  expect(closed).toBe(1);
+  l.close();
+  Win.prototype.destroy = was;
 });
 test('listening: a file that is not the tested one is thrown away', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nb-ears-')),
