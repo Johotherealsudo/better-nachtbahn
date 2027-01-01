@@ -55,6 +55,9 @@ const heard = (who, x) => {
   songs[who] = S.song(x);
   if (songs[who] && !songs[who].paused && (!was || was.paused || !songs[from])) from = who;
   if (!songs[from]) from = songs.sc ? 'sc' : 'sp';
+  // the shown one rests while the other still plays
+  const other = from == 'sc' ? 'sp' : 'sc';
+  if (songs[from]?.paused && songs[other] && !songs[other].paused) from = other;
   const s = songs[from];
   sing(s);
   const pic = s?.cover || '',
@@ -286,9 +289,6 @@ app.whenReady().then(() => {
       else run(site.press(n)).then(() => setTimeout(read, 250));
     }),
   );
-  // only for somebody who has the Spotify app
-  app.getApplicationInfoForProtocol('spotify://').then(
-    () => spotify.start(),
-    () => {},
-  );
+  // always, as in the normal game: Windows does not name an app for spotify:// on every PC that has one
+  spotify.start();
 });
