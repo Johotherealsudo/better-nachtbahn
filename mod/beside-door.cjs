@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('beside', {
   news: l => i.send('bs:news', l),
   tab: t => i.send('bs:tab', t),
   lyrics: on => i.send('bs:lyr', !!on),
+  ear: on => i.send('bs:ear', !!on),
   back: () => i.send('bs:back'),
 });

@@ -1,6 +1,6 @@
 // What the mod does inside the SoundCloud website: read its lists and its player, press its buttons. No key and no login of SoundCloud is touched.
 // Everything here is text that runs in the website, which stays unseen behind the mod's own music page.
-const HELP = `if(!window.__nbs){const q=(x,e=document)=>e&&e.querySelector(x),t=e=>e?(e.textContent||'').replace(/\\s+/g,' ').trim():'',own=e=>e?[...e.childNodes].filter(n=>n.nodeType==3).map(n=>n.data).join(' ').replace(/\\s+/g,' ').trim()||t(e):'',href=e=>{const h=e&&e.getAttribute('href')||'';return h[0]=='/'&&h[1]!='/'?h.split('?')[0]:''},
+const HELP = `if(!window.__nbs){const P=HTMLMediaElement.prototype,play=P.play;P.play=function(){window.__nbm=this;return play.apply(this,arguments)};const q=(x,e=document)=>e&&e.querySelector(x),t=e=>e?(e.textContent||'').replace(/\\s+/g,' ').trim():'',own=e=>e?[...e.childNodes].filter(n=>n.nodeType==3).map(n=>n.data).join(' ').replace(/\\s+/g,' ').trim()||t(e):'',href=e=>{const h=e&&e.getAttribute('href')||'';return h[0]=='/'&&h[1]!='/'?h.split('?')[0]:''},
  img=e=>{for(const s of e?e.querySelectorAll('[style*="background-image"]'):[]){const m=/url\\("?([^")]+)/.exec(s.style.backgroundImage);if(m)return m[1]}return ''},
  clock=x=>{const m=/(-?)((?:\\d+:)?\\d{1,2}:\\d{2})\\s*$/.exec(x||'');return m?{left:!!m[1],s:m[2].split(':').reduce((a,b)=>a*60+ +b,0)}:null};
  window.__nbs={q,t,own,href,img,clock,n:0,on:(e,s)=>!!q(s+'.sc-button-selected',e),shut:b=>!!b&&b.classList.contains('sc-button-disabled'),plus:e=>!!q('.tierIndicator__goPlus',e),box:()=>q('.modal.showBackground:not(.invisible)')&&[...document.querySelectorAll('.modal__closeButton')].find(e=>e.offsetParent||e.getClientRects().length),
@@ -105,3 +105,18 @@ exports.queue = (id, what) =>
       ? run(`const b=q('[data-nbi="${id | 0}"] ${QUEUE[what]}');if(!b)return false;b.click();return true`)
       : null;
 exports.login = run(`const b=q('.loginButton');if(!b)return false;b.click();return true`);
+// "Listen along" (listen.cjs): the last seconds of the song that plays, as 16000 samples per second, with their place in the song. They stay in the page's memory and are
+// overwritten all the time. A protected song gives no sound here, and none is asked for.
+exports.listen = seconds => `(()=>{const m=window.__nbm;let E=window.__nbe;if(!m||m.paused)return null;
+ if(!E||E.m!==m||E.src!=m.currentSrc){if(E)E.end();E=window.__nbe=null;let st;try{if(m.mediaKeys)return null;st=m.captureStream()}catch{return null}if(!st.getAudioTracks().length)return null;
+  const R=16000,x=new AudioContext({sampleRate:R}),a=x.createMediaStreamSource(st),p=x.createScriptProcessor(4096,1,1);
+  E=window.__nbe={m,src:m.currentSrc,ring:new Float32Array(R*20),n:0,t:-9,at:[],end(){p.onaudioprocess=null;a.disconnect();p.disconnect();x.close()}};
+  p.onaudioprocess=e=>{if(m.paused||m.seeking)return;const t=m.currentTime,b=e.inputBuffer.getChannelData(0);if(Math.abs(t-E.t-b.length/R)>.5){E.n=0;E.at=[]}E.t=t;
+   for(let i=0;i<b.length;i++)E.ring[(E.n+i)%E.ring.length]=b[i];E.n+=b.length;E.at.push(t-E.n/R);if(E.at.length>45)E.at.shift()};
+  a.connect(p);p.connect(x.destination);x.resume();return null}
+ const R=16000,n=Math.min(E.n,${+seconds}*R);if(n<R*6)return null;const o=new Int16Array(n);let big=0,sum=0;
+ for(let i=0;i<n;i++){const v=Math.abs(E.ring[(E.n-n+i)%E.ring.length]);if(v>big)big=v;sum+=v*v}
+ if(big<.001)return{from:0,to:0,loud:0,sound:''};for(let i=0;i<n;i++)o[i]=E.ring[(E.n-n+i)%E.ring.length]/big*32000;
+ const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));
+ const off=[...E.at].sort((a,b)=>a-b)[E.at.length>>1],to=off+E.n/R;return{from:to-n/R,to,loud:Math.sqrt(sum/n)/big,sound:btoa(s)}})()`;
+exports.deaf = `(()=>{const E=window.__nbe;window.__nbe=null;if(E)E.end()})()`;

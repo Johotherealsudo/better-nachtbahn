@@ -1,0 +1,235 @@
+// Lays the known words of a song on what was heard. The words have the times of the recording they were written for; a remix, a faster or a slower version has others.
+// What was heard is full of mistakes, so single words never count: many of them have to agree on one place and one speed.
+const plain = s =>
+  String(s || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+const LATE = 0.4, // the model tells a word this much after it began, measured on songs with known times
+  STAY = 0.5,
+  JUMP = 3.4, // so much has to speak for another place
+  NEAR = 0.7; // seconds that words of one place may lie apart
+// equal, or one letter off in a longer word
+function alike(a, b) {
+  if (a == b) return true;
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0,
+    j = a.length - 1,
+    k = b.length - 1;
+  while (i < a.length && a[i] == b[i]) i++;
+  while (j >= i && k >= i && a[j] == b[k]) j--, k--;
+  return j - i < 1 && k - i < 1;
+}
+const middle = l => [...l].sort((x, y) => x - y)[l.length >> 1];
+// known: [{w, t}], rate: seconds of this song for one second of the known recording, sure: the place is known too (a whole song, only faster or slower)
+function follow(known, { rate = 1, sure = false, own = false } = {}) {
+  const K = known.map(x => ({ w: plain(x.w), t: x.t })).filter(x => x.w),
+    often = new Map();
+  for (const x of K) often.set(x.w, (often.get(x.w) || 0) + 1);
+  const worth = w => Math.min(1, w.length / 4) / Math.sqrt(Math.min(4, often.get(w)));
+  // pieces of the song: from "at" on the known time t is heard at rate * t + b. b null: nothing known here
+  const segs = [{ at: 0, rate, b: sure ? 0 : null }];
+  let hits = [],
+    misses = 0,
+    firm = sure; // the speed is known
+  const now = () => segs.at(-1);
+  // speed and place that fit some hits best, and how far these are from it in the middle
+  function line(l) {
+    const mk = l.reduce((a, h) => a + h.k, 0) / l.length,
+      mt = l.reduce((a, h) => a + h.t, 0) / l.length,
+      r = l.reduce((a, h) => a + (h.k - mk) * (h.t - mt), 0) / l.reduce((a, h) => a + (h.k - mk) ** 2, 1e-9),
+      b = middle(l.map(h => h.t - r * h.k));
+    return { r, b, off: middle(l.map(h => Math.abs(h.t - r * h.k - b))), span: Math.max(...l.map(h => h.k)) - Math.min(...l.map(h => h.k)) };
+  }
+  function place(heard) {
+    const pairs = [];
+    heard.forEach((h, i) => K.forEach((k, j) => alike(h.w, k.w) && pairs.push({ i, j, t: h.t - LATE, k: k.t, v: worth(k.w) })));
+    const was = now();
+    // all pairs that agree on one place
+    const near = (r, b0) => {
+      const seenI = new Set(),
+        seenJ = new Set(),
+        got = [];
+      let sum = 0;
+      for (const q of pairs) {
+        if (Math.abs(q.t - r * q.k - b0) > NEAR || seenI.has(q.i) || seenJ.has(q.j)) continue;
+        seenI.add(q.i);
+        seenJ.add(q.j);
+        sum += q.v;
+        got.push(q);
+      }
+      return { sum, got, r };
+    };
+    // how close together they are: with the wrong speed they drift apart
+    const tight = m => {
+      const b = middle(m.got.map(q => q.t - m.r * q.k));
+      return m.got.reduce((a, q) => a + Math.abs(q.t - m.r * q.k - b), 0) / m.got.length;
+    };
+    let best = null;
+    const rates = firm ? (hits.length ? [1] : [1, 1.02, 0.98, 1.04, 0.96]) : [1, 1.05, 0.95, 1.1, 0.9, 1.15, 0.86, 1.22, 0.82, 1.3, 0.77];
+    for (const q of rates)
+      for (const p of pairs) {
+        const r = (firm ? was.rate : rate) * q,
+          m = near(r, p.t - r * p.k),
+          jump = was.b == null ? 0 : Math.abs(p.t - was.rate * p.k - was.b),
+          score = m.sum * (1 - 0.5 * tight(m)) - Math.min(0.8, jump * 0.3);
+        if (!best || score > best.score) best = { ...m, score };
+      }
+    // a chorus is sung more than once: the song stays where it was, as long as that explains a good part of what was heard
+    if (best && was.b != null) {
+      const stay = near(was.rate, was.b);
+      if (stay.got.length >= 3 && stay.sum >= best.sum * (firm ? STAY : 0.85)) return stay;
+      if (firm && best.sum < JUMP) return stay.got.length >= 2 ? stay : null;
+    }
+    return best && best.got.length >= 4 && best.sum >= 1.8 ? best : null;
+  }
+  return {
+    segs,
+    // the words heard between two moments of the song
+    hear(from, to, words) {
+      const heard = words.map(([w, t]) => ({ w: plain(w), t })).filter(x => x.w && x.t >= from && x.t <= to);
+      const m = place(heard),
+        s = now();
+      if (!m) {
+        // words should have been heard and none was: music without words, or another part of the song
+        const due = s.b == null ? 0 : K.filter(k => s.rate * k.t + s.b > from + 1 && s.rate * k.t + s.b < to - 1).length;
+        misses = due >= 5 ? misses + 1 : 0;
+        if (misses >= 2) {
+          segs.push({ at: to, rate: s.rate, b: null });
+          misses = 0;
+          hits = [];
+        }
+        return false;
+      }
+      misses = 0;
+      const got = m.got.map(p => ({ t: p.t, k: p.k })),
+        b = middle(got.map(p => p.t - m.r * p.k)),
+        mid = middle(got.map(p => p.k)),
+        jump = s.b == null ? 99 : Math.abs((m.r - s.rate) * mid + b - s.b);
+      // the same run through the song, only the speed was not known well
+      const both = !firm && hits.length ? line([...hits, ...got]) : null,
+        runs = both && both.off < 0.3 && both.span > 5 && both.r > rate * 0.7 && both.r < rate * 1.45;
+      if (jump > 1.2 && !runs) {
+        hits = [];
+        const at = Math.max(s.at, Math.min(...got.map(p => p.t)) - 0.3);
+        // nothing was ever heard at the place believed so far: it was wrong from the start
+        if ((s.b == null && s.at >= at) || (segs.length == 1 && !s.hits && s.b != null)) Object.assign(s, { rate: m.r, b });
+        else segs.push({ at, rate: m.r, b });
+      }
+      hits.push(...got);
+      const n = now(),
+        l = line(hits);
+      n.hits = hits;
+      // the speed comes from words that lie far apart, the place from the latest ones
+      if (!own && hits.length >= 14 && l.span > 18 && l.off < 0.4 && Math.abs(l.r / rate - 1) < 0.45) {
+        n.rate = l.r;
+        firm = true;
+        // pieces before it are played just as fast
+        for (const o of segs) if (o != n && o.b != null && o.guess) Object.assign(o, { b: o.guess - l.r * o.mid, rate: l.r, guess: 0 });
+      } else if (runs && hits.length >= 8) n.rate = both.r;
+      n.b = middle(hits.slice(-40).map(h => h.t - n.rate * h.k));
+      if (!firm) Object.assign(n, { mid, guess: n.rate * mid + n.b });
+      return true;
+    },
+    // the pieces for the next time the song is played: each place from all the words of its piece, not only the latest
+    whole: () =>
+      segs.map(({ at, rate, b, hits: h }) => {
+        const l = b != null && h?.length >= 14 ? line(h) : null;
+        if (l && l.span > 18 && Math.abs(l.r / rate - 1) < 0.03) return { at, rate: l.r, b: l.b };
+        return { at, rate, b: b != null && h?.length ? middle(h.map(x => x.t - rate * x.k)) : b };
+      }),
+    // where in this song a known moment is heard, over all pieces
+    times: () => lay(segs),
+  };
+}
+// pieces -> a function that gives every place of a known time
+const lay = segs => t => segs.flatMap((s, i) => (s.b == null ? [] : [s.rate * t + s.b]).filter(x => x >= s.at - 0.01 && x < (segs[i + 1]?.at ?? 1e9)));
+// the words of a text with times: [{w, t}]. Lines without a time for every word share theirs out
+function words(text) {
+  const out = [],
+    sec = (m, s) => +m * 60 + +s,
+    lines = String(text || '')
+      .split('\n')
+      .map(l => /^\[(\d+):([\d.]+)\](.*)$/.exec(l))
+      .filter(Boolean)
+      .map(m => ({ t: sec(m[1], m[2]), s: m[3] }));
+  lines.forEach((l, n) => {
+    const marks = [...l.s.matchAll(/<(\d+):([\d.]+)>([^<]*)/g)].filter(m => m[3].trim());
+    if (marks.length) return marks.forEach(m => m[3].trim().split(/\s+/).forEach(w => out.push({ w, t: sec(m[1], m[2]), line: n })));
+    const w = l.s.trim().split(/\s+/).filter(Boolean),
+      long = Math.min(w.length * 0.4, ((lines[n + 1]?.t ?? l.t + 6) - l.t) * 0.9);
+    w.forEach((x, i) => out.push({ w: x, t: l.t + (long * i) / w.length, line: n }));
+  });
+  return out;
+}
+const mark = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(3).padStart(6, '0')}`;
+// the text with the times of this song, in every piece where a line is heard
+function retime(text, segs) {
+  const out = [];
+  for (const l of String(text || '').split('\n')) {
+    const m = /^\[(\d+):([\d.]+)\]/.exec(l);
+    if (!m) continue;
+    const t0 = +m[1] * 60 + +m[2];
+    segs.forEach((s, i) => {
+      if (s.b == null) return;
+      const at = t => Math.max(0, s.rate * t + s.b),
+        t = s.rate * t0 + s.b;
+      if (t < s.at - 1.5 || t < -0.5 || t >= (segs[i + 1]?.at ?? 1e9) - 0.2) return;
+      out.push({ t, l: l.replace(/([<[])(\d+):([\d.]+)([>\]])/g, (_, a, x, y, b) => a + mark(at(+x * 60 + +y)) + b) });
+    });
+  }
+  return out
+    .sort((a, b) => a.t - b.t)
+    .map(x => x.l)
+    .join('\n');
+}
+// a text without any times and everything that was heard of the song, [{from, to, words: [[word, second]]}] -> the text with a time for each line, or ''
+function learn(text, all) {
+  const lines = String(text || '')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => l && !/^\[.*\]$/.test(l)),
+    K = lines.flatMap((l, n) => l.split(/\s+/).map(w => ({ w: plain(w), n })).filter(k => k.w));
+  // of two windows that overlap each word is taken once, from the one where it lies further inside
+  const H = all
+    .flatMap((a, i) => {
+      const lo = i ? (all[i - 1].to + a.from) / 2 : -1,
+        hi = all[i + 1] ? (a.to + all[i + 1].from) / 2 : 1e9;
+      return a.words.filter(([, t]) => t >= lo && t < hi).map(([w, t]) => ({ w: plain(w), t: t - LATE }));
+    })
+    .filter(h => h.w);
+  if (K.length < 8 || K.length * H.length > 4e6) return '';
+  // the longest run through both in the same order, long words count double
+  const worth = w => (w.length > 3 ? 1 : 0.5);
+  const W = H.length + 1,
+    D = new Float32Array((K.length + 1) * W);
+  for (let i = K.length - 1; i >= 0; i--)
+    for (let j = H.length - 1; j >= 0; j--)
+      D[i * W + j] = Math.max(D[(i + 1) * W + j], D[i * W + j + 1], alike(H[j].w, K[i].w) ? D[(i + 1) * W + j + 1] + worth(K[i].w) : 0);
+  const got = lines.map(() => []);
+  for (let i = 0, j = 0; i < K.length && j < H.length; )
+    if (alike(H[j].w, K[i].w) && D[i * W + j] == D[(i + 1) * W + j + 1] + worth(K[i].w)) got[K[i++].n].push(H[j++].t);
+    else if (D[i * W + j] == D[(i + 1) * W + j]) i++;
+    else j++;
+  // a line counts with two words close together
+  const at = got.map(t => (t.length > 1 && t.at(-1) - t[0] < 12 ? t[0] : null)),
+    sure = at.filter(t => t != null).length;
+  if (sure < lines.length * 0.55) return '';
+  return lines
+    .map((l, n) => {
+      let t = at[n];
+      if (t == null) {
+        let a = n,
+          b = n;
+        while (a >= 0 && at[a] == null) a--;
+        while (b < at.length && at[b] == null) b++;
+        if (a < 0 || b >= at.length || at[b] - at[a] > 30) return '';
+        t = at[a] + ((at[b] - at[a]) * (n - a)) / (b - a);
+      }
+      return `[${mark(Math.max(0, t))}]${l}`;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+module.exports = { learn, words, retime, follow, lay, plain, alike, LATE };

@@ -56,6 +56,11 @@
   <p>While this is on, the title, artist and length of each song are sent to lrclib.net, a free service for lyrics. Nothing else is sent.</p>
   <section><button class="main" id="sing" aria-pressed="false">Switch lyrics on</button></section>
   <p id="sung" role="status"></p>
+  <div id="along" hidden>
+    <p>Listen along, for remixes and wrong times: a small speech model on your PC hears the song from SoundCloud and finds out when the words are sung. It is loaded once from huggingface.co and jsdelivr.net, about 95 MB. The sound stays on your PC and is not kept.</p>
+    <section><button id="hear" aria-pressed="false">Switch listen along on</button></section>
+    <p id="ear" role="status"></p>
+  </div>
 </main>
 <script src="room.js"></script>
 <script src="friends.js"></script>

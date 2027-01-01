@@ -28,31 +28,27 @@ const songs = { sc: null, sp: null };
 let from = 'sc';
 const put = x => sock?.write(JSON.stringify(x) + '\n');
 // ---- lyrics: only while the player has switched them on in this window (F8, Lyrics), never at the wish of a mod ----
-const ask = require('./lyrics.cjs')(web_),
-  note = path.join(dir, 'nb-lyrics.json');
+const note = path.join(dir, 'nb-lyrics.json');
 let lyrics = false,
-  words = null, // {title, artist, state, text} of the song now
-  wish = '';
+  ear = false, // "listen along", switched on in the same place
+  words = null; // {title, artist, state, text, ear} of the song now
 try {
-  lyrics = JSON.parse(fs.readFileSync(note, 'utf8')).on === true;
+  const n = JSON.parse(fs.readFileSync(note, 'utf8'));
+  lyrics = n.on === true;
+  ear = n.ear === true;
 } catch {}
 const tellWords = x => {
   words = x;
   put({ words: x });
-  if (win && !win.isDestroyed()) win.webContents.send('bs:lyr', { on: lyrics, state: x?.state || '', title: x?.title || '' });
+  if (win && !win.isDestroyed()) win.webContents.send('bs:lyr', { on: lyrics, hears: ear, ear: x?.ear || listen.ear(), state: x?.state || '', title: x?.title || '' });
 };
-async function sing(s) {
-  const key = lyrics && s && s.dur > 0 ? JSON.stringify([s.title, s.artist, Math.round(s.dur)]) : '';
-  if (key == wish) return;
-  wish = key;
-  if (!key) return tellWords(null);
-  const of = { title: s.title, artist: s.artist };
-  tellWords({ ...of, state: 'asking' });
-  const r = await ask(s.title, s.artist, s.dur);
-  if (wish != key) return;
-  tellWords({ ...of, state: r.text ? 'there' : r.none ? 'none' : 'failed', text: r.text });
-  if (r.failed) setTimeout(() => wish == key && (wish = ''), 30000); // asked again with the next second of the song
-}
+const save = () => {
+  try {
+    fs.writeFileSync(note, JSON.stringify({ on: lyrics, ear }));
+  } catch {}
+};
+const listen = require('./listen.cjs')({ net: web_, dir, ask: require('./lyrics.cjs')(web_), sound: c => run(c), tell: x => tellWords(x) });
+const sing = s => listen.song(lyrics && s && s.dur > 0 ? { ...s, from } : null);
 // the one that began to play last is shown
 const heard = (who, x) => {
   const was = songs[who];
@@ -182,6 +178,7 @@ function open() {
   c.on('did-create-window', w => w.setAlwaysOnTop(true, 'screen-saver')); // the login of Google and others
   c.loadURL('https://soundcloud.com/discover').catch(() => {});
   setInterval(read, 1000);
+  listen.on(lyrics && ear);
 }
 // The game may fill the screen, so the music has to lie above everything while one of the two is in use. For another program it steps back.
 function raise() {
@@ -208,10 +205,16 @@ ipcMain.on('bs:tab', (e, t) => fromPage(e) && ['music', 'friends', 'lyrics'].inc
 ipcMain.on('bs:lyr', (e, on) => {
   if (!fromPage(e)) return;
   lyrics = on === true;
-  try {
-    fs.writeFileSync(note, JSON.stringify({ on: lyrics }));
-  } catch {}
+  save();
+  listen.on(lyrics && ear);
   sing(songs[from]);
+  tellWords(words);
+});
+ipcMain.on('bs:ear', (e, on) => {
+  if (!fromPage(e)) return;
+  ear = on === true;
+  save();
+  listen.on(lyrics && ear);
   tellWords(words);
 });
 ipcMain.on('bs:news', (e, l) => fromPage(e) && put({ friends: l && list(l) }));
@@ -251,6 +254,7 @@ const end = () => {
   if (over) return;
   over = true;
   spotify.stop();
+  listen.close();
   view?.webContents.setAudioMuted(true);
   // a fresh login is written down before the end, but the normal game may be waiting
   const kept = app.isReady() ? web.session().cookies.flushStore() : Promise.resolve();

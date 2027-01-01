@@ -327,6 +327,8 @@
     );
   // the words of a song from the mod's desktop side, and what is kept for a song on this PC
   NB.askWords = s => window.nbmod?.lyr?.(s.title, s.artist, s.dur);
+  NB.ear = on => window.nbmod?.ear?.(on);
+  window.nbmod?.onWords?.(x => NB.lyr?.swap(x));
   NB.keep = {
     get: k => {
       try {

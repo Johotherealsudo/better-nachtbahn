@@ -13,7 +13,7 @@ exports.song = x => {
 exports.words = x => ({
   title: text(x?.title),
   artist: text(x?.artist),
-  state: ['asking', 'there', 'none', 'failed'].includes(x?.state) ? x.state : 'off',
+  state: ['asking', 'there', 'none', 'failed', 'remix', 'learn'].includes(x?.state) ? x.state : 'off',
   text: typeof x?.text == 'string' ? x.text.slice(0, 120000) : '',
 });
 // an F key that closes the window again; other keys are for typing in there

@@ -141,6 +141,7 @@ async function read() {
     sent = key;
     send('nb:state', out);
   }
+  if (listen.isOn()) listen.song(out.title && out.dur > 0 ? { ...out, from: 'sc' } : null);
 }
 // one picture from SoundCloud's picture servers, asked without any login
 async function picture(from) {
@@ -402,8 +403,16 @@ protocol.handle = (scheme, answer) =>
           return new Response(text, { headers });
         },
   );
-const words = require('./lyrics.cjs')(net);
-ipcMain.handle('nb:lyr', (e, title, artist, dur) => (isGame(e) ? words(title, artist, dur) : null));
+const listen = require('./listen.cjs')({
+  net,
+  dir: app.getPath('userData'),
+  ask: require('./lyrics.cjs')(net),
+  sound: code => (view && !view.webContents.isDestroyed() ? view.webContents.executeJavaScript(code, true).catch(() => null) : null),
+  tell: x => x && send('nb:words', x),
+});
+ipcMain.on('nb:ear', (e, on) => isGame(e) && listen.on(on === true));
+app.on('will-quit', () => listen.close());
+ipcMain.handle('nb:lyr', (e, title, artist, dur) => (isGame(e) ? listen.get(title, artist, dur) : null));
 ipcMain.handle('nb:up', (e, d) =>
   !isGame(e) ? null : d == 'look' ? up.look(true) : d == 'quiet' ? up.look(false) : d == 'go' ? up.go() : up.get(),
 );
