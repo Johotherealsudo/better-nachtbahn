@@ -432,3 +432,36 @@ test('words without times: a song that starts again at once still gets them from
   expect(said.at(-1).state).toBe('there');
   expect(F.words(said.at(-1).text).length).toBeGreaterThan(sung.length * 0.95);
 });
+test('the third source: asked only when the others have nothing, and only the right song counts', async () => {
+  const words = (n: number) => Array.from({ length: 4 }, (_, i) => ({ text: 'w' + n + i, start: n * 3000 + i * 500, end: n * 3000 + i * 500 + 400 })),
+    answer = (x: any = {}) => ({ track: { title: 'Red Car', artist: 'Mononame', duration: 165, ...x }, meta: { level: 'word' }, lines: Array.from({ length: 9 }, (_, n) => ({ text: words(n).map(w => w.text).join(' '), start: n * 3000, words: words(n) })) });
+  let asked = 0;
+  const mk = (body: any, status = 200, has: any[] = []) =>
+    require('../mod/lyrics.cjs')(
+      {
+        fetch: async (u: string) => {
+          if (u.includes('lrcmux')) return asked++, { ok: status == 200, status, headers: new Headers(), text: async () => JSON.stringify(body) };
+          return { ok: true, status: 200, text: async () => (u.includes('lrclib') ? JSON.stringify(has) : '') };
+        },
+      },
+      mkdtempSync(join(tmpdir(), 'nb-'))
+    );
+  const one = await mk(answer())('Red Car', 'Mononame', 165);
+  expect(F.words(one.text).length).toBe(36);
+  expect(F.words(one.text)[5].t).toBeCloseTo(3.5, 2);
+  expect((await mk(answer({ duration: 172 }))('Red Car', 'Mononame', 165)).sure).toBe(true);
+  expect((await mk(answer({ artist: 'Somebody' }))('Red Car', 'Mononame', 165)).text).toBeUndefined();
+  expect((await mk(answer({ title: 'Blue Car' }))('Red Car', 'Mononame', 165)).text).toBeUndefined();
+  const bare = answer();
+  bare.lines.forEach((l: any) => (delete l.start, (l.words = null)));
+  expect((await mk(bare)('Red Car', 'Mononame', 165)).plain.split('\n').length).toBe(9);
+  asked = 0;
+  const busy = mk({}, 429);
+  await busy('Red Car', 'Mononame', 165);
+  expect((await busy('Blue Car', 'Mononame', 165)).none).toBe(true);
+  expect(asked).toBe(1);
+  asked = 0;
+  const lrc = Array.from({ length: 20 }, (_, i) => `[00:${10 + i}.00]line number ${i} of it`).join('\n');
+  await mk(answer(), 200, [{ artistName: 'Mononame', trackName: 'Red Car', duration: 165, syncedLyrics: lrc }])('Red Car', 'Mononame', 165);
+  expect(asked).toBe(0);
+});

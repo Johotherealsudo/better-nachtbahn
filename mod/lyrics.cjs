@@ -154,12 +154,21 @@ function bare(list, title, dur, who) {
 const GAP = 120; // ms between two questions
 module.exports = (net, dir) => {
   const known = new Map(),
-    amll = require('./amll.cjs')(net, dir, plain);
+    amll = require('./amll.cjs')(net, dir, plain),
+    mux = require('./mux.cjs')(net);
   // the second source, which must never keep the first one from answering
   const second = async (title, artist) => {
     for (const [by, name] of asks(title, artist)) {
       const x = await amll(name, `${by} ${artist}`).catch(() => null);
       if (x) return x;
+    }
+    return null;
+  };
+  // the third one, for a song of this name by this artist only
+  const third = async (title, artist, dur) => {
+    for (const [by, name] of asks(title, artist)) {
+      const x = await mux(name, by, dur).catch(() => null);
+      if (x && plain(tidy(x.title)) == plain(name) && sameArtist([by, artist])(x.artist)) return { ...x, off: Math.abs(x.dur - dur) };
     }
     return null;
   };
@@ -247,7 +256,10 @@ module.exports = (net, dir) => {
         const x = await second(title, artist);
         if (x && (text ? same(begins(text), begins(x.text)) : x.dur > 0 && dur - x.dur > -2 && dur - x.dur < 30)) text = x.text;
       }
-      let base = text ? null : await older(title, artist, dur);
+      const more = text || origin(title).kind ? null : await third(title, artist, dur);
+      if (more?.text && more.off <= 4) text = more.text;
+      raw ||= more?.plain || '';
+      let base = text ? null : more?.text && more.off <= Math.max(12, dur * 0.1) ? { base: more.text, rate: 1, sure: true } : await older(title, artist, dur);
       if (!text && (!base || base.guesses)) {
         const x = origin(title).kind && (await second(origin(title).name, artist));
         if (x) base = { base: x.text, rate: 1, sure: false };
