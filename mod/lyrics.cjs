@@ -139,8 +139,17 @@ function bare(list, title, dur, who) {
   );
 }
 const GAP = 120; // ms between two questions
-module.exports = net => {
-  const known = new Map();
+module.exports = (net, dir) => {
+  const known = new Map(),
+    amll = require('./amll.cjs')(net, dir, plain);
+  // the second source, which must never keep the first one from answering
+  const second = async (title, artist) => {
+    for (const [by, name] of asks(title, artist)) {
+      const x = await amll(name, `${by} ${artist}`).catch(() => null);
+      if (x) return x;
+    }
+    return null;
+  };
   // The service is free and answers no more when it is asked too quickly (somebody skips through songs): one question after the other, and a second try after a pause
   let line = Promise.resolve();
   const get = words => {
@@ -211,7 +220,17 @@ module.exports = net => {
         }
         if (text) break;
       }
-      const out = text ? { text } : (await older(title, artist, dur)) || { none: true, ...(raw && { plain: raw }) };
+      // Timed by hand for every word: better than lines only, as long as both tell the same times. Alone it counts when the length fits
+      if (!text.includes('<')) {
+        const x = await second(title, artist);
+        if (x && (text ? same(begins(text), begins(x.text)) : x.dur > 0 && dur - x.dur > -2 && dur - x.dur < 30)) text = x.text;
+      }
+      let base = text ? null : await older(title, artist, dur);
+      if (!text && (!base || base.guesses)) {
+        const x = origin(title).kind && (await second(origin(title).name, artist));
+        if (x) base = { base: x.text, rate: 1, sure: false };
+      }
+      const out = text ? { text } : base || { none: true, ...(raw && { plain: raw }) };
       if (known.size > 60) known.clear();
       known.set(key, out);
       return out;

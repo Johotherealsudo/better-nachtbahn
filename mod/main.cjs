@@ -406,7 +406,7 @@ protocol.handle = (scheme, answer) =>
 const listen = require('./listen.cjs')({
   net,
   dir: app.getPath('userData'),
-  ask: require('./lyrics.cjs')(net),
+  ask: require('./lyrics.cjs')(net, app.getPath('userData')),
   sound: code => (view && !view.webContents.isDestroyed() ? view.webContents.executeJavaScript(code, true).catch(() => null) : null),
   tell: x => x && send('nb:words', x),
 });

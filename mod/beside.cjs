@@ -47,7 +47,7 @@ const save = () => {
     fs.writeFileSync(note, JSON.stringify({ on: lyrics, ear }));
   } catch {}
 };
-const listen = require('./listen.cjs')({ net: web_, dir, ask: require('./lyrics.cjs')(web_), sound: c => run(c), tell: x => tellWords(x) });
+const listen = require('./listen.cjs')({ net: web_, dir, ask: require('./lyrics.cjs')(web_, dir), sound: c => run(c), tell: x => tellWords(x) });
 const sing = s => listen.song(lyrics && s && s.dur > 0 ? { ...s, from } : null);
 // the one that began to play last is shown
 const heard = (who, x) => {

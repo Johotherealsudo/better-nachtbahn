@@ -107,3 +107,31 @@ test('only an F key can close the F8 window besides F8', () => {
   const S = require('../mod/song.cjs');
   expect(['F9', 'F12', 'KeyW', 'F13', '', null, {}, 'F1x'].map(S.fkey)).toEqual(['F9', 'F12', 'F8', 'F8', 'F8', 'F8', 'F8', 'F8']);
 });
+test('the second source: syllables become words, translations and voices behind are left out', () => {
+  const { parse } = require('../mod/amll.cjs');
+  const p = '<tt><body dur="01:10.500"><div><p begin="00:05.000" end="00:07.000"><span begin="00:05.000" end="00:05.400">he</span><span begin="00:05.400" end="00:05.900">llo</span> <span begin="6.000" end="6.500">rock &amp; roll</span><span ttm:role="x-bg"><span begin="00:06.600" end="00:06.900">(behind)</span></span><span ttm:role="x-translation" xml:lang="de">nein</span></p></div></body></tt>';
+  expect(parse(p)).toEqual({ text: '[00:05.000]<00:05.000>hello <00:06.000>rock & roll <00:06.500>', dur: 70.5 });
+  for (const bad of ['', null, '<p >x</p>', '<p begin="1">']) expect(parse(bad).text).toBe('');
+});
+test('the second source is taken when the first has no words or only lines, never against its times', async () => {
+  const at = [5, 15, 25, 35, 45, 55],
+    ttml = '<body dur="1:30">' + at.map(t => `<p begin="${t}" end="${t + 2}"><span begin="${t}" end="${t + 1}">hand</span></p>`).join('') + '</body>',
+    index = JSON.stringify({ metadata: [['musicName', ['Song']], ['artists', ['Name']]], rawLyricFile: 'a-1.ttml' }),
+    ask = (lrc: any, down = false) =>
+      words({
+        fetch: async (u: string) => {
+          const h = new URL(u);
+          if (h.host == 'lrclib.net') return { ok: true, text: async () => JSON.stringify(lrc ? [{ trackName: 'Song', artistName: 'Name', duration: 100, syncedLyrics: lrc }] : []) };
+          expect(h.host).toBe('raw.githubusercontent.com');
+          if (down) throw Error('down');
+          return { ok: true, text: async () => (u.endsWith('.jsonl') ? index : ttml) };
+        },
+      }),
+    lines = (off: number) => at.map(t => `[00:${String(t + off).padStart(2, '0')}.00]line`).join('\n');
+  expect((await ask('')('Song', 'Name', 100)).text).toContain('hand');
+  expect((await ask(lines(0))('Song', 'Name', 100)).text).toContain('hand');
+  expect((await ask(lines(4))('Song', 'Name', 100)).text).toContain('line');
+  expect((await ask(lines(0), true)('Song', 'Name', 100)).text).toContain('line');
+  expect(await ask('')('Song', 'Somebody', 100)).toEqual({ none: true });
+  expect(await ask('')('Song', 'Name', 200)).toEqual({ none: true });
+}, 20000);

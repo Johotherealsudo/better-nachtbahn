@@ -515,8 +515,8 @@ void main(){vec2 o=vec2(0.);
       o: () => [['off', 'Off'], ...pick(LOOK)],
       d: e =>
         e == 'off'
-          ? 'The words of your song stand over the road in time with the music. While it is on, title, artist and length of the song are sent to lrclib.net, a free service for lyrics.'
-          : 'The words come from lrclib.net, which gets title, artist and length of the song.' + lyr.note(),
+          ? 'The words of your song stand over the road in time with the music. While it is on, title, artist and length of the song are sent to lrclib.net, a free service for lyrics. Some words come from the AMLL database on GitHub.'
+          : 'The words come from lrclib.net, which gets title, artist and length of the song, and from the AMLL database on GitHub.' + lyr.note(),
     },
     {
       k: 'nbLyrE',

@@ -225,6 +225,7 @@
   #nb .menu button{display:block;width:100%;padding:10px 14px;border-radius:5px;outline-offset:-3px}
   #nb .menu button:hover,#nb .menu button:focus{background:#ffffff1c;color:#fff}
   #nb .toast{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);padding:11px 20px;border-radius:8px;background:#dfe6ec;color:#090c10;z-index:4}
+  #nb .toast button{margin-left:14px;padding:6px 14px;border:0;border-radius:6px;background:#090c10;color:#fff;font:inherit;cursor:pointer}
   #nb .song .t button,#nb .song .a button{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #nb .song span button:hover{text-decoration:underline}
   #nb .end{display:flex;justify-content:flex-end;align-items:center;gap:10px}
@@ -380,8 +381,9 @@
   };
 
   // ---- what can be done with a song, a playlist or an artist ----
-  const toast = (text, ms = 2200) => {
+  const toast = (text, ms = 2200, button) => {
     toastE.textContent = text;
+    if (button) toastE.append(button);
     toastE.hidden = false;
     clearTimeout(gone);
     gone = setTimeout(() => (toastE.hidden = true), ms);
@@ -396,7 +398,15 @@
   }
   // starts a song. One that SoundCloud keeps shut says why instead of doing nothing
   function start(x, ask) {
-    const why = () => toast(x.plus ? 'Only with SoundCloud Go+. Try it in Spotify.' : 'SoundCloud does not play this one here.', 4500);
+    const why = () => {
+      const b = NB.spotify == 'none' ? null : el('button', '', 'Open in Spotify');
+      if (b)
+        b.onclick = () => {
+          toastE.hidden = true;
+          openApp(x.title.toLowerCase().includes(x.artist.toLowerCase()) ? x.title : x.artist + ' ' + x.title);
+        };
+      toast(x.plus ? 'Only with SoundCloud Go+.' : 'SoundCloud does not play this one here.', 9000, b);
+    };
     if (x.lock) return why();
     signed(async () => (await api?.sc(ask)) === 'locked' && open && why());
   }
