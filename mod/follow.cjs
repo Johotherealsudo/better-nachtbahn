@@ -232,4 +232,42 @@ function learn(text, all) {
     .filter(Boolean)
     .join('\n');
 }
-module.exports = { learn, words, retime, follow, lay, plain, alike, LATE };
+// what some models say about music without words
+const MADE_UP = /^(thank(s| you)( so much)?( for watching)?|you|bye|untertitel.*|subtitles? by.*|sous-titres.*|subtítulos.*|amara\.org.*|copyright.*|(please )?subscribe.*)[.! ]*$/i;
+// the words of a song that are nowhere to be found, as the model heard them: lines with a time for every word, or '' when there is hardly anything sung
+function write(all) {
+  const H = all.flatMap((a, i) => {
+    const lo = i ? (all[i - 1].to + a.from) / 2 : -1,
+      hi = all[i + 1] ? (a.to + all[i + 1].from) / 2 : 1e9;
+    return a.words.filter(([w, t]) => t >= lo && t < hi && plain(w) && !/^[[(*♪]/.test(w)).map(([w, t]) => ({ w: w.replace(/[[\]<>♪]/g, ''), t: Math.max(0, t - LATE) }));
+  });
+  // a model that lost its way says the same few words again and again
+  const out = [];
+  for (const h of H) {
+    out.push(h);
+    for (let n = 1; n < 7; n++) {
+      const end = out.slice(-n).map(x => plain(x.w)).join(' ');
+      let k = 1;
+      while (out.length >= n * (k + 1) && out.slice(-n * (k + 1), -n * k).map(x => plain(x.w)).join(' ') == end) k++;
+      if (k > (n < 3 ? 6 : 4)) {
+        out.length -= n;
+        break;
+      }
+    }
+  }
+  const lines = [];
+  let l = [];
+  const next = () => {
+    if (l.length && !MADE_UP.test(l.map(x => x.w).join(' '))) lines.push(l);
+    l = [];
+  };
+  for (const h of out) {
+    const last = l.at(-1);
+    if (last && (h.t - last.t > 1.6 || l.length >= 9 || (l.length >= 3 && /[.!?]$/.test(last.w)) || (l.length >= 5 && /,$/.test(last.w)) || (l.length >= 5 && h.t - last.t > 0.8))) next();
+    l.push(last && h.t < last.t ? { w: h.w, t: last.t } : h);
+  }
+  next();
+  if (lines.reduce((n, x) => n + x.length, 0) < 20) return '';
+  return lines.map(x => `[${mark(x[0].t)}]` + x.map(w => `<${mark(w.t)}>${w.w.replace(/[.,]$/, '')}`).join(' ')).join('\n');
+}
+module.exports = { write, learn, words, retime, follow, lay, plain, alike, LATE };

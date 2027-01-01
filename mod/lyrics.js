@@ -155,6 +155,7 @@
           asking: ' Looking for the words of this song…',
           none: ' There are no timed words for this song.',
           remix: ' This is a remix: with "listen along" the words of the original are laid on it.',
+          write: ' This song has no words online. The speech model writes them down while it plays to the end, for the next time.',
           learn: ' The words of this song have no times. With "listen along" they are found while it plays, for the next time.',
           failed: ' No answer from lrclib.net, it is tried again.',
           there: lyr.exact ? ' This song has a time for every word.' : ' This song has a time for every line, the words in between are estimated.',
@@ -526,12 +527,14 @@ void main(){vec2 o=vec2(0.);
       o: () => [['off', 'Off'], ['on', 'On']],
       d: e =>
         e != 'on'
-          ? 'For remixes and wrong times: a small speech model on your PC hears the song from SoundCloud and finds out when the words are sung. It is loaded once, about 95 MB.'
+          ? 'For remixes, wrong times and songs without words online: a speech model on your PC hears the song. Pick a small or a big one in Music (F8), Lyrics models.'
           : /^loading/.test(lyr.ear || '')
             ? 'The speech model is ' + lyr.ear + '.'
             : lyr.ear == 'failed'
               ? 'The speech model could not be loaded. Switch it off and on again.'
-              : 'Hears SoundCloud only, not the Spotify app. The sound stays on your PC and is not kept, only the times found are.',
+              : lyr.ear == 'gpu'
+                ? 'This graphics card cannot run the model Max. Pick another one in Music (F8), Lyrics models.'
+                : 'Hears SoundCloud and the Spotify app, nothing else. The sound stays on your PC and is not kept, only the words and times found are.',
     },
     { k: 'nbLyrM', t: 'pick', n: 'Lyrics, movement', if: () => !!on(), o: () => pick(MOVE), d: () => 'How the letters come and go.' },
     { k: 'nbLyrP', t: 'pick', n: 'Lyrics, place', if: () => !!on(), o: () => pick(PLACE), d: () => 'Where the words stand.' },

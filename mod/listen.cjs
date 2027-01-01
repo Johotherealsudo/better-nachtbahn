@@ -1,29 +1,16 @@
 // "Listen along": finds out on this PC when the words of a song are sung. The text comes from LRCLIB (lyrics.cjs), a small speech model hears the song that is
-// playing on SoundCloud's page, and follow.cjs lays the one on the other. Nothing that was heard is kept or leaves this PC, only the times found are noted.
-// The model is loaded once, when the player switches it on. Every file has to be exactly the one this version was tested with.
+// playing on SoundCloud's page or in the Spotify app, and follow.cjs lays the one on the other. Nothing that was heard is kept or leaves this PC, only the times found are noted.
+// A song without any words online is written down by the better models while it plays, for the next time. The player picks the model (ears.cjs).
 const { BrowserWindow, session } = require('electron'),
   crypto = require('crypto'),
   fs = require('fs'),
   os = require('os'),
   path = require('path'),
   site = require('./site.cjs'),
-  { follow, words, retime, learn } = require('./follow.cjs');
-const HF = 'https://huggingface.co/onnx-community/whisper-base_timestamped/resolve/608c49e61301901684bc36cac8f74b95ff6b5a8e/',
-  NPM = 'https://cdn.jsdelivr.net/npm/',
-  FILES = [
-    ['transformers.js', NPM + '@huggingface/transformers@4.4.0/dist/transformers.web.min.js', 528524, '7e3daf9b01dc987c4470fb3809d1553601a20c55b1c555dca0640f1dccd42fd1'],
-    ['ort.js', NPM + 'onnxruntime-web@1.31.1/dist/ort.wasm.bundle.min.mjs', 77024, '51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd'],
-    ['ort.wasm', NPM + 'onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm', 14848852, '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d'],
-    ['model/whisper/config.json', HF + 'config.json', 2243, 'f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b'],
-    ['model/whisper/generation_config.json', HF + 'generation_config.json', 3832, '61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0'],
-    ['model/whisper/preprocessor_config.json', HF + 'preprocessor_config.json', 339, 'a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d'],
-    ['model/whisper/tokenizer.json', HF + 'tokenizer.json', 2480466, '27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566'],
-    ['model/whisper/tokenizer_config.json', HF + 'tokenizer_config.json', 282682, '2e036e4dbacfdeb7242c7d4ec4149f4a16e86026048f94d1637e3a8ee9c6a573'],
-    ['model/whisper/onnx/encoder_model_quantized.onnx', HF + 'onnx/encoder_model_quantized.onnx', 23159167, '2714484ebe1bae7c1646e8eadb768bb9d415cf11763466d21f23039a29c62e6f'],
-    ['model/whisper/onnx/decoder_model_merged_quantized.onnx', HF + 'onnx/decoder_model_merged_quantized.onnx', 53712708, 'cf9a8d5bcddc0917a0078135b484cedcaf44f28909cd91910abd29dced9171db'],
-  ],
-  ALL = FILES.reduce((n, f) => n + f[2], 0),
-  TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
+  { LEVELS } = require('./ears.cjs'),
+  { Readable } = require('stream'),
+  { follow, words, retime, learn, write } = require('./follow.cjs');
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WINDOW = 12, // seconds the model hears at once
   EVERY = 4000,
   IDLE = 60000;
@@ -55,17 +42,24 @@ function tongue(text) {
   return best[0];
 }
 // net: the internet, dir: where the files lie, ask: lyrics.cjs, sound: runs a line of code in SoundCloud's page, tell: {title, artist, state, text, ear}
-module.exports = ({ net, dir, ask, sound, tell }) => {
+// far: the sound of the Spotify app (hear.cjs)
+module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() }) => {
   const home = path.join(dir, 'nb-listen'),
-    note = path.join(home, 'songs.json');
+    note = path.join(home, 'songs.json'),
+    choice = path.join(home, 'model.json');
+  let level = LEVELS[1];
+  try {
+    level = LEVELS.find(l => l.id == JSON.parse(fs.readFileSync(choice, 'utf8')).id) || level;
+  } catch {}
   let on = false,
     loading = null,
-    ear = '', // '', 'loading 40 %', 'failed', 'ready'
+    ear = '', // '', 'loading 40 %', 'failed', 'ready', 'gpu': the graphics card cannot run it
     win = null,
     awake = null,
     now = null, // the song
     timer = null,
     busy = false,
+    row = [], // pieces of sound that wait for the model
     took = 0, // ms for the last window
     used = 0, // when it was needed last
     rest = 0, // on a slow PC it pauses twice as long as it took
@@ -102,9 +96,10 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
       return false;
     }
   };
-  async function load() {
+  async function load(l) {
     let done = 0;
-    for (const f of FILES) {
+    const ALL = l.files.reduce((n, f) => n + f[2], 0);
+    for (const f of l.files) {
       if (whole(f)) {
         done += f[2];
         continue;
@@ -120,7 +115,7 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
       try {
         for await (const b of r.body) {
           n += b.length;
-          if (n > f[2] || !on) throw Error(on ? 'size' : 'off');
+          if (n > f[2] || !on || level != l) throw Error(n > f[2] ? 'size' : 'off');
           h.update(b);
           fs.writeSync(out, b);
           const s = `loading ${Math.floor((100 * (done + n)) / ALL)} %`;
@@ -134,6 +129,22 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
       done += n;
     }
   }
+  // loads what is missing for the chosen model
+  function fetchAll() {
+    const l = level;
+    if (l.files.every(whole)) return tellEar('ready');
+    if (loading == l) return;
+    loading = l;
+    tellEar('loading 0 %');
+    const end = s => {
+      if (loading == l) loading = null;
+      if (on && level == l) tellEar(s);
+    };
+    load(l).then(
+      () => end('ready'),
+      () => end('failed'),
+    );
+  }
   // ---- the model ----
   function open() {
     const ses = session.fromPartition('nb-ears'); // in memory
@@ -142,9 +153,12 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
         const u = new URL(q.url),
           p = u.pathname.slice(1),
           own = p == 'ears.html' || p == 'ears.js';
-        if (u.host != 'ears.invalid' || !(own || FILES.some(f => f[0] == p))) return new Response(null, { status: 404 });
-        return new Response(fs.readFileSync(path.join(own ? __dirname : home, p)), {
+        if (u.host != 'ears.invalid' || !(own || LEVELS.some(l => l.files.some(f => f[0] == p)))) return new Response(null, { status: 404 });
+        const from = path.join(own ? __dirname : home, p);
+        // in pieces: some are hundreds of megabytes, and the game waits for nobody
+        return new Response(own ? fs.readFileSync(from) : Readable.toWeb(fs.createReadStream(from, { highWaterMark: 1 << 20 })), {
           headers: {
+            'content-length': String(fs.statSync(from).size),
             'content-type': TYPE[path.extname(p)],
             'cross-origin-opener-policy': 'same-origin',
             'cross-origin-embedder-policy': 'require-corp',
@@ -159,8 +173,8 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     win.webContents.on('render-process-gone', shut);
     win.on('closed', () => (win = awake = null));
     awake = win
-      .loadURL('https://ears.invalid/ears.html')
-      .then(() => win.webContents.executeJavaScript('window.ready()'))
+      .loadURL('https://ears.invalid/ears.html' + (level.gpu ? '?gpu' : ''))
+      .then(() => win.webContents.executeJavaScript(`window.ready('${level.set}')`))
       .then(x => {
         // the game comes first
         try {
@@ -185,9 +199,12 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
   };
   const fine = n => Array.isArray(n?.segs) && n.segs.length < 60 && n.segs.every(s => s && s.at >= 0 && s.rate > 0.3 && s.rate < 3 && (s.b === null || Number.isFinite(s.b)));
   function keep(s, segs) {
-    const all = notes();
+    const all = notes(),
+      old = all[s.key];
+    // words written down by a better model, or further into the song, are not replaced
+    if (s.written && old?.rank && (old.rank > level.rank || (old.rank == level.rank && old.to > s.done))) return;
     delete all[s.key];
-    all[s.key] = s.learned ? { text: s.learned, to: Math.round(s.to) } : { segs, to: Math.round(s.to), ...(s.picked != null && { pick: s.picked }) };
+    all[s.key] = s.written ? { text: s.written, to: Math.round(s.done), rank: level.rank } : s.learned ? { text: s.learned, to: Math.round(s.to) } : { segs, to: Math.round(s.to), ...(s.picked != null && { pick: s.picked }) };
     for (const k of Object.keys(all).slice(0, -300)) delete all[k];
     try {
       fs.mkdirSync(home, { recursive: true });
@@ -210,6 +227,11 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     const base = r.text || r.base,
       old = notes()[s.key];
     Object.assign(s, { base, own: !!r.text, plain: r.plain });
+    // written down by the model the last time
+    if (!base && !r.plain && !r.failed && typeof old?.text == 'string') {
+      Object.assign(s, { text: old.text, state: 'there', write: level.writes && (old.rank < level.rank || old.to < s.dur * 0.85) });
+      return say();
+    }
     if (!base && r.guesses && !r.plain) {
       s.tries = r.guesses.map(g => ({ base: g.base, hits: 0, follow: follow(words(g.base), { rate: g.rate, sure: g.sure }) }));
       const was = s.tries.find(t => t.base.length == old?.pick);
@@ -219,6 +241,7 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     }
     if (!base) {
       if (r.plain && typeof old?.text == 'string') Object.assign(s, { text: old.text, state: 'there', full: true });
+      else if (!r.failed && !r.plain && on && level.writes) Object.assign(s, { write: true, state: 'write' });
       else Object.assign(s, { state: r.failed ? 'failed' : r.plain ? 'learn' : 'none' });
       if (r.failed) setTimeout(() => now == s && begin(s), 30000);
       return say();
@@ -233,81 +256,163 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     s.state = s.text ? 'there' : 'remix';
     say();
   }
+  // every word of these counts: the song has no words yet, or nobody knows which song it is
+  const everyWord = s => !s.follow && !!(s.plain || s.tries || s.write);
   async function step() {
     const s = now,
-      need = s && !s.paused && s.from == 'sc' && !s.full && (s.follow || s.plain || s.tries);
+      need = s && !s.paused && !s.full && (s.follow || everyWord(s));
     // nothing to hear for a minute: the model gives its memory back
-    if (need) used = Date.now();
-    else if (win && !busy && Date.now() - used > IDLE) shut();
-    if (now?.calm > 4 && (now.skip = !now.skip)) return; // it fits for a while: half as often
-    if (!on || busy || Date.now() < rest || ear != 'ready' || !s || s.paused || s.from != 'sc' || s.full || !(s.follow || s.plain || s.tries)) return;
+    if (need || busy) used = Date.now();
+    else if (win && Date.now() - used > IDLE) shut();
+    if (!on || ear != 'ready' || !need) return;
+    if (everyWord(s)) return grab(s);
+    if (s.calm > 4 && (s.skip = !s.skip)) return; // it fits for a while: half as often
+    if (busy || Date.now() < rest) return;
     busy = true;
     try {
       await (awake || open());
-      const x = await sound(site.listen(WINDOW));
-      if (now != s || !x || !(x.to - x.from > 6) || !(x.loud > 0.004) || x.to <= s.to + 1) return;
-      const began = Date.now();
-      const got = await win.webContents.executeJavaScript(`window.hear(${JSON.stringify(String(x.sound).replace(/[^A-Za-z0-9+/=]/g, ''))},'${s.language || tongue(s.plain || s.tries[0].base)}')`);
-      took = Date.now() - began;
-      rest = took > 1000 ? Date.now() + Math.min(20000, took * 2) : 0;
-      if (now != s || !Array.isArray(got)) return;
-      const heard = got.filter(w => typeof w?.[0] == 'string' && Number.isFinite(w[1])).map(([w, t]) => [w, x.from + t]);
-      // heard from the start on? Only then the times count for the whole song
+      const x = await source(s).listen(WINDOW);
+      if (now != s || !good(s, x)) return;
       if (s.to == null) s.first = x.from;
-      // a jump of the player. Between two looks it is silent for up to 20 s when all fits, for words without times every second counts
-      s.gap ||= s.to != null && x.from > s.to + (s.plain && !s.follow && !s.tries ? 4 : 20);
+      // a jump of the player. Between two looks it is silent for up to 20 s when all fits
+      s.gap ||= s.to != null && x.from > s.to + 20;
       s.to = x.to;
-      if (s.tries) {
-        for (const t of s.tries) t.hits += t.follow.hear(x.from, x.to, heard);
-        // the one most words were heard of; some entries hold only a part of the song, so the longer one wins a draw
-        const count = t => t.follow.segs.reduce((n, g) => n + (g.hits?.length || 0), 0),
-          [a, b] = [...s.tries].sort((p, q) => q.hits - p.hits || count(q) - count(p) || q.base.length - p.base.length);
-        if (a.hits >= 2 && (a.hits > (b?.hits || 0) || a.hits >= 3)) {
-          pick(s, a);
-          s.hits = a.hits;
-          s.found = a.follow.segs.map(({ at, rate, b }) => ({ at, rate, b }));
-          s.text = retime(s.base, s.found);
-          s.state = 'there';
-          say();
-        } else if (!a.hits && x.to > Math.min(100, s.dur * 0.6)) {
-          s.full = true;
-          s.state = 'none';
-          say();
-        }
-        return;
-      }
-      if (s.plain && !s.follow) {
-        (s.all ??= []).push({ from: x.from, to: x.to, words: heard });
-        if (x.to > s.dur * 0.9 && !s.gap && s.first < 15) {
-          const text = learn(s.plain, s.all);
-          if (text) {
-            s.learned = text;
-            keep(s);
-          }
-        }
-        return;
-      }
-      const ok = s.follow.hear(x.from, x.to, heard),
-        segs = s.follow.segs;
-      s.hits = (s.hits || 0) + ok;
-      s.calm = ok && segs.length == s.pieces ? (s.calm || 0) + 1 : 0;
-      s.pieces = segs.length;
-      // the times of the song itself are right as a rule, and are moved only when they are clearly off
-      const off = s.own && segs.length == 1 && Math.abs(segs[0].b) < 1;
-      const unsure = s.own && s.hits < 5;
-      if (!off && !unsure && s.hits) {
-        s.found = segs.map(({ at, rate, b }) => ({ at, rate, b }));
-        s.text = retime(s.base, s.found);
-        s.state = 'there';
-        say();
-        if (!s.gap && s.first < 15 && x.to > s.dur * 0.4) keep(s, s.follow.whole());
-      } else if (s.own && s.hits > 5 && off) s.full = true; // checked, it fits
+      const heard = await hearWords(s, x);
+      if (now == s && heard) along(s, x, heard);
     } catch (e) {
-      global.__earErr = String(e).slice(0, 300);
-      shut();
+      fell(e);
     } finally {
       busy = false;
     }
+  }
+  const source = s => (s.from == 'sp' ? far : { listen: n => sound(site.listen(n)) }),
+    good = (s, x) => x && x.to - x.from > 6 && x.loud > 0.004 && !(x.to <= s.to + 1),
+    fell = e => {
+      global.__earErr = String(e).slice(0, 300);
+      shut();
+      if (/no graphics card for it/.test(e)) tellEar('gpu');
+    };
+  // the words of one piece of sound, with their times in the song
+  async function hearWords(s, x) {
+    const began = Date.now(),
+      wave = JSON.stringify(String(x.sound).replace(/[^A-Za-z0-9+/=]/g, ''));
+    // nobody knows yet which song it is: the language is asked for until three answers agree
+    if ((s.write || s.tries) && !s.sureOf) {
+      s.votes ??= {};
+      const say = await win.webContents.executeJavaScript(`window.tongue(${wave})`);
+      if (/^[a-z]{2,3}$/.test(say)) s.votes[say] = (s.votes[say] || 0) + 1;
+      const [best] = Object.entries(s.votes).sort((a, b) => b[1] - a[1]);
+      if (best) s.language = best[0];
+      s.sureOf = best?.[1] >= 3;
+    }
+    const got = await win.webContents.executeJavaScript(`window.hear(${wave},'${s.language || tongue(s.plain || s.tries?.[0].base || '')}')`);
+    took = Date.now() - began;
+    rest = took > 1000 ? Date.now() + Math.min(20000, took * 2) : 0;
+    return Array.isArray(got) && got.filter(w => typeof w?.[0] == 'string' && Number.isFinite(w[1])).map(([w, t]) => [w, x.from + t]);
+  }
+  // Takes the sound piece by piece without a hole and puts it in a row. The model works through it at its own speed, on a busy graphics card even after the song is over
+  async function grab(s) {
+    const least = level.win || WINDOW,
+      place = s.pos + (Date.now() - s.posAt) / 1000, // in the song, now
+      since = s.to != null && place > s.to ? place - s.to : 0;
+    if (s.grabs || (s.to != null && since < (level.step || 8) && !(s.dur - place < 7 && since > 3))) return;
+    s.grabs = true;
+    try {
+      const x = await source(s).listen(Math.min(28, Math.max(least, Math.ceil(since + 3))));
+      if (now != s || !everyWord(s) || !good(s, x)) return;
+      if (s.to == null) s.first = x.from;
+      s.hole ||= s.to != null && x.from > s.to + 2;
+      s.to = x.to;
+      if (row.length < 14) row.push([s, x]);
+      else s.hole = true;
+    } finally {
+      s.grabs = false;
+    }
+    await chew();
+  }
+  async function chew() {
+    if (busy) return;
+    busy = true;
+    try {
+      while (row.length && on && ear == 'ready') {
+        const [s, x] = row.shift();
+        if (!everyWord(s) || s.full) continue;
+        // of a song that is over only what will be noted is worth the work
+        if (now != s && !(s.write && s.to > s.dur * 0.5 && !s.hole && s.first < 15)) continue;
+        await (awake || open());
+        const heard = await hearWords(s, x);
+        if (!heard) continue;
+        (s.all ??= []).push({ from: x.from, to: x.to, words: heard, language: s.language });
+        s.done = x.to;
+        if (s.tries) choose(s, x, heard);
+        else if (s.write) down(s);
+        else if (x.to > s.dur * 0.9 && !s.hole && s.first < 15 && (s.learned = learn(s.plain, s.all))) keep(s);
+      }
+    } catch (e) {
+      row.length = 0;
+      fell(e);
+    } finally {
+      busy = false;
+    }
+  }
+  // which of several songs with this name is it?
+  function choose(s, x, heard) {
+    for (const t of s.tries) t.hits += t.follow.hear(x.from, x.to, heard);
+    // the one most words were heard of; some entries hold only a part of the song, so the longer one wins a draw
+    const count = t => t.follow.segs.reduce((n, g) => n + (g.hits?.length || 0), 0),
+      [a, b] = [...s.tries].sort((p, q) => q.hits - p.hits || count(q) - count(p) || q.base.length - p.base.length);
+    if (a.hits >= 2 && (a.hits > (b?.hits || 0) || a.hits >= 3)) {
+      pick(s, a);
+      s.hits = a.hits;
+      s.found = a.follow.segs.map(({ at, rate, b }) => ({ at, rate, b }));
+      s.text = retime(s.base, s.found);
+      s.state = 'there';
+    } else if (!a.hits && x.to > (level.writes ? Math.min(50, s.dur * 0.35) : Math.min(100, s.dur * 0.6))) {
+      // another song with the same name
+      s.tries = null;
+      if (level.writes) s.write = true;
+      else s.full = true;
+      s.state = level.writes ? 'write' : 'none';
+    } else return;
+    if (now == s) say();
+  }
+  // a song without words online: what was heard so far becomes its text
+  function down(s) {
+    if (s.done < s.dur * 0.5 || s.hole || s.first >= 15) return;
+    const text = write(s.all.filter(a => a.language == s.language)),
+      end = s.done > s.dur - 8;
+    if (text) {
+      s.written = text;
+      keep(s);
+      // already played again: here it is
+      if (now && now != s && now.key == s.key && !now.text) {
+        Object.assign(now, { text, state: 'there' });
+        say();
+      }
+    }
+    if (end) {
+      s.full = true;
+      if (!text && !s.text) s.state = 'none';
+      if (now == s) say();
+    }
+  }
+  // the times of known words
+  function along(s, x, heard) {
+    const ok = s.follow.hear(x.from, x.to, heard),
+      segs = s.follow.segs;
+    s.hits = (s.hits || 0) + ok;
+    s.calm = ok && segs.length == s.pieces ? (s.calm || 0) + 1 : 0;
+    s.pieces = segs.length;
+    // the times of the song itself are right as a rule, and are moved only when they are clearly off
+    const off = s.own && segs.length == 1 && Math.abs(segs[0].b) < 1;
+    const unsure = s.own && s.hits < 5;
+    if (!off && !unsure && s.hits) {
+      s.found = segs.map(({ at, rate, b }) => ({ at, rate, b }));
+      s.text = retime(s.base, s.found);
+      s.state = 'there';
+      say();
+      if (!s.gap && s.first < 15 && x.to > s.dur * 0.4) keep(s, s.follow.whole());
+    } else if (s.own && s.hits > 5 && off) s.full = true; // checked, it fits
   }
   return {
     // the switch of the player
@@ -318,20 +423,49 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
         clearInterval(timer);
         timer = null;
         shut();
+        row.length = 0;
         sound(site.deaf);
+        far.song(null);
         return tellEar('');
       }
       timer = setInterval(step, EVERY);
-      tellEar(FILES.every(whole) ? 'ready' : 'loading 0 %');
-      if (ear == 'ready') return;
-      loading ??= load().then(
-        () => on && tellEar('ready'),
-        () => on && tellEar('failed'),
-      );
-      loading.finally(() => (loading = null));
+      fetchAll();
     },
-    again: () => {
-      if (on && ear == 'failed' && !loading) loading = load().then(() => on && tellEar('ready'), () => on && tellEar('failed')).finally(() => (loading = null));
+    again: () => on && ear == 'failed' && fetchAll(),
+    // the models for the page where the player picks one
+    models: () => ({
+      on,
+      ear: on ? ear : '',
+      list: LEVELS.map(l => ({
+        id: l.id,
+        name: l.name,
+        for: l.for,
+        mb: Math.round(l.files.reduce((n, f) => n + f[2], 0) / 1e6),
+        gpu: !!l.gpu,
+        there: l.files.every(whole),
+        picked: l == level,
+      })),
+    }),
+    use: id => {
+      const l = LEVELS.find(l => l.id == id);
+      if (!l || l == level) return;
+      level = l;
+      try {
+        fs.mkdirSync(home, { recursive: true });
+        fs.writeFileSync(choice, JSON.stringify({ id }));
+      } catch {}
+      shut();
+      rest = row.length = 0;
+      now = null; // the song begins anew with it
+      if (on) fetchAll();
+      else tell(null);
+    },
+    // takes the files of a model away again, what the others need stays
+    drop: id => {
+      const l = LEVELS.find(l => l.id == id);
+      if (!l || (l == level && on)) return;
+      if (l == level) shut();
+      for (const [f] of l.files) if (f.startsWith(`model/${l.set}/`)) fs.rmSync(path.join(home, f), { force: true });
     },
     // once a second: {title, artist, dur, paused, from: 'sc' or 'sp'}, or null
     song: x => {
@@ -343,12 +477,13 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
         say();
         now.begun = begin(now);
       }
-      if (now) Object.assign(now, { paused: !!x.paused, from: x.from });
+      if (now) Object.assign(now, { paused: !!x.paused, from: x.from, pos: +x.pos || 0, posAt: Date.now() });
+      far.song(on && x?.from == 'sp' && !now?.full ? x : null);
     },
     step,
     isOn: () => on,
     ear: () => (on ? ear : ''),
-    // the words for any song, also one of the Spotify app, which is not listened to
+    // the words for any song
     get: async (title, artist, dur) => {
       const key = JSON.stringify([title, artist, Math.round(dur)]);
       if (now?.key == key) {
@@ -364,9 +499,14 @@ module.exports = ({ net, dir, ask, sound, tell }) => {
     },
     close: () => {
       clearInterval(timer);
+      far.song(null);
       shut();
     },
-    at: () => now && { state: now.state, ear, to: now.to, hits: now.hits, found: now.found, took, full: now.full },
+    at: () => now && {
+      state: now.state, ear, to: now.to, hits: now.hits, found: now.found, language: now.language, looks: now.all?.length, row: row.length, done: now.done, hole: now.hole, first: now.first, level: level.id, far: far.at?.(),
+      took,
+      full: now.full,
+    },
   };
 };
-Object.assign(module.exports, { tongue, FILES });
+Object.assign(module.exports, { tongue, LEVELS });

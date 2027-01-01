@@ -27,6 +27,11 @@
   #state { min-height: 27px; color: #ffd84a; margin: 0; }
   li { padding: 8px 0; border-bottom: 1px solid #1f2831; }
   ul { list-style: none; margin: 0; padding: 0; }
+  .model button { width: 100%; text-align: left; padding: 14px 18px; border: 2px solid transparent; }
+  .model button[aria-pressed=true] { border-color: #ff7a45; }
+  .model { margin: 0 0 10px; }
+  .model span, .model em { display: block; font-size: 16px; color: #c3ccd5; font-style: normal; margin-top: 4px; }
+  .model em { color: #ffd84a; }
   [hidden] { display: none !important; }
 </style>
 <header>
@@ -57,9 +62,10 @@
   <section><button class="main" id="sing" aria-pressed="false">Switch lyrics on</button></section>
   <p id="sung" role="status"></p>
   <div id="along" hidden>
-    <p>Listen along, for remixes and wrong times: a small speech model on your PC hears the song from SoundCloud and finds out when the words are sung. It is loaded once from huggingface.co and jsdelivr.net, about 95 MB. The sound stays on your PC and is not kept.</p>
+    <p>Listen along, for remixes, wrong times and songs without words online: a speech model on your PC hears the song from SoundCloud or the Spotify app, nothing else. It is loaded once from huggingface.co and jsdelivr.net. The sound stays on your PC and is not kept. Strong and Max write down songs that have no words online: play one to the end, the words are there the next time.</p>
     <section><button id="hear" aria-pressed="false">Switch listen along on</button></section>
     <p id="ear" role="status"></p>
+    <section id="models"></section>
   </div>
 </main>
 <script src="room.js"></script>

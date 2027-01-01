@@ -141,7 +141,7 @@ async function read() {
     sent = key;
     send('nb:state', out);
   }
-  if (listen.isOn()) listen.song(out.title && out.dur > 0 ? { ...out, from: 'sc' } : null);
+  if (listen.isOn() && !viaSp) listen.song(out.title && out.dur > 0 ? { ...out, from: 'sc' } : null);
 }
 // one picture from SoundCloud's picture servers, asked without any login
 async function picture(from) {
@@ -281,7 +281,11 @@ ipcMain.handle('nb:sc', async (e, m) => {
 });
 
 // ---- Spotify: its own app plays, Windows says what; spotify.cjs keeps the helper that asks ----
-const spotify = require('./spotify.cjs')(x => send('nb:spotify', x));
+let viaSp = false; // the Spotify app is the one that plays
+const spotify = require('./spotify.cjs')(x => {
+  send('nb:spotify', x);
+  if (viaSp && listen.isOn()) listen.song(x?.title && x.dur > 0 ? { ...x, cover: '', from: 'sp' } : null);
+});
 app.on('will-quit', () => spotify.stop());
 // preset codes: the clipboard is only read for a text that is such a code, and only when the player asks
 const CODE = /^NBP1\.[A-Za-z0-9_-]{8,900}$/;
@@ -298,8 +302,9 @@ ipcMain.handle('nb:code', async (e, x) => {
 ipcMain.handle('nb:sp', async (e, m) => {
   if (!isGame(e) || !m) return null;
   mine(e);
-  if (m.do == 'start') return spotify.start();
+  if (m.do == 'start') return (viaSp = spotify.start());
   if (m.do == 'stop') {
+    viaSp = false;
     spotify.stop();
     return true;
   }
@@ -411,6 +416,13 @@ const listen = require('./listen.cjs')({
   tell: x => x && send('nb:words', x),
 });
 ipcMain.on('nb:ear', (e, on) => isGame(e) && listen.on(on === true));
+ipcMain.handle('nb:ears', (e, m) => {
+  if (!isGame(e)) return null;
+  if (m?.do == 'use') listen.use(m.id);
+  if (m?.do == 'drop') listen.drop(m.id);
+  if (m?.do == 'again') listen.again();
+  return listen.models();
+});
 app.on('will-quit', () => listen.close());
 ipcMain.handle('nb:lyr', (e, title, artist, dur) => (isGame(e) ? listen.get(title, artist, dur) : null));
 ipcMain.handle('nb:up', (e, d) =>

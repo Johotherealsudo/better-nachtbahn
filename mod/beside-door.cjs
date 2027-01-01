@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('beside', {
   tab: t => i.send('bs:tab', t),
   lyrics: on => i.send('bs:lyr', !!on),
   ear: on => i.send('bs:ear', !!on),
+  ears: (d, id) => i.invoke('bs:ears', { do: String(d), id: String(id || '') }),
   back: () => i.send('bs:back'),
 });

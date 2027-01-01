@@ -3,10 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 // the window of the model, without a model: it answers with what the test lets it hear
+let slow = 0;
 let heard: any[] = [],
   asked: string[] = [];
+const sounds_ = new Map<any, any[]>();
 class Win {
-  webContents = { on() {}, setWindowOpenHandler() {}, getOSProcessId: () => process.pid, executeJavaScript: async (c: string) => (asked.push(c), c.includes('ready') ? 'ok' : heard) };
+  webContents = { on() {}, setWindowOpenHandler() {}, getOSProcessId: () => process.pid, executeJavaScript: async (c: string) => (asked.push(c), c.includes('window.ready') ? 'ok' : c.includes('window.tongue') ? 'de' : c.includes('window.hear') ? (slow && (await Bun.sleep(slow)), sounds_.get(/"(\w+)"/.exec(c)?.[1]) || heard) : heard) };
+  // what each piece of sound holds, by its name
   on() {}
   loadURL = async () => {};
   isDestroyed = () => false;
@@ -79,7 +82,7 @@ test('a remix is asked for under the name of its song', () => {
 });
 const ready = () => {
   const dir = mkdtempSync(join(tmpdir(), 'nb-ears-'));
-  for (const [f, , size] of make.FILES) {
+  for (const [f, , size] of make.LEVELS.flatMap((l: any) => l.files)) {
     const p = join(dir, 'nb-listen', f);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, '');
@@ -97,6 +100,7 @@ const run = async (dir: string, answer: any, at: (t: number) => number, end: num
   l.song(s);
   await Bun.sleep(5);
   for (; to < end; to += stride(to)) {
+    l.song({ ...s, pos: to });
     heard = window_(to, at).map(([w, t]) => [w, t - (to - 12)]); // the model counts from the start of its window
     await l.step();
     await l.step(); // every second one is left out when it fits for a while
@@ -141,7 +145,7 @@ test('listening: right times stay as they are, clearly wrong ones are moved', as
   const bad = await run(ready(), { text }, t => t + 4, 70);
   expect(Math.abs(first(bad.said.at(-1).text)[0] - 14)).toBeLessThan(0.5);
 });
-test('listening: switched off, or with the Spotify app, no sound is asked for', async () => {
+test('listening: switched off, or with the Spotify app, no sound of SoundCloud is asked for', async () => {
   const r = await run(ready(), { text }, t => t, 40, { ...song, from: 'sp' });
   expect(r.sounds).toBe(0);
   let sounds = 0;
@@ -183,4 +187,127 @@ test('listening: a file that is not the tested one is thrown away', async () => 
   expect(l.ear()).toBe('failed');
   expect(require('fs').existsSync(join(dir, 'nb-listen', 'transformers.js'))).toBe(false);
   l.close();
+});
+// a song without words online, played from its start; the model hears everything
+const sing = async (dir: string, answer: any, end = 168, id = 'strong', from = 'sc', after: any = null) => {
+  const s = { title: 'Nowhere', artist: 'x', dur: 170, paused: false, from },
+    said: any[] = [],
+    asks: number[] = [],
+    hears = (n: number, to: number) => {
+      const from = Math.max(0, to - n);
+      asks.push(n);
+      const name = 'A' + sounds_.size;
+      sounds_.set(name, sung.map(x => [x.w, x.t + F.LATE - from]).filter(x => (x[1] as number) > 0 && (x[1] as number) < to - from));
+      return { from, to, loud: 0.2, sound: name };
+    };
+  let to = 0;
+  const l = make({
+    net: {},
+    dir,
+    ask: async () => answer,
+    tell: (x: any) => x && said.push(x),
+    sound: async (c: string) => (c.includes('sound') ? hears(+/,(\d+)\*R\)/.exec(c)![1], to) : null),
+    far: { song() {}, listen: (n: number) => hears(n, to) },
+  });
+  l.use(id);
+  l.on(true);
+  for (to = 8; to <= end; to += 4) {
+    l.song({ ...s, pos: to });
+    await Bun.sleep(1);
+    after ? void l.step() : await l.step();
+  }
+  const at = l.at();
+  if (after) {
+    await Bun.sleep(5);
+    l.song(after);
+    await Bun.sleep(600);
+  }
+  l.close();
+  if ((globalThis as any).__earErr) throw Error((globalThis as any).__earErr);
+  return { said, at, asks };
+};
+test('listening: a song without words online is written down by the better models and has them the next time', async () => {
+  for (const [id, from] of [['strong', 'sc'], ['max', 'sc'], ['strong', 'sp']]) {
+    const dir = ready(),
+      a = await sing(dir, { none: true }, 168, id, from);
+    expect(a.said.some(x => x.state == 'write')).toBe(true);
+    expect(a.at.hole).toBeFalsy();
+    const b = await sing(dir, { none: true }, 8, id, from),
+      x = b.said.at(-1);
+    expect(x.state).toBe('there');
+    const got = F.words(x.text);
+    expect(got.length).toBeGreaterThan(sung.length * 0.95);
+    for (const g of got) expect(sung.some(k => F.plain(k.w) == F.plain(g.w) && Math.abs(k.t - g.t) < 0.1)).toBe(true);
+  }
+});
+test('listening: a slow model finishes a song that is already over, and nothing is lost', async () => {
+  const dir = ready();
+  slow = 25;
+  await sing(dir, { none: true }, 168, 'max', 'sc', { title: 'Next', artist: 'y', dur: 90, paused: false, from: 'sc', pos: 1 });
+  slow = 0;
+  const x = (await sing(dir, { none: true }, 8, 'max')).said.at(-1);
+  expect(x.state).toBe('there');
+  expect(F.words(x.text).length).toBeGreaterThan(sung.length * 0.95);
+});
+test('listening: another song with the same name is not taken, its words are written down instead', async () => {
+  const other = text.replace(/>[a-z]+/g, '>other'),
+    dir = ready();
+  await sing(dir, { guesses: [{ base: other, rate: 1 }] });
+  const x = (await sing(dir, { guesses: [{ base: other, rate: 1 }] }, 8)).said.at(-1);
+  expect(x.state).toBe('there');
+  expect(x.text).toContain(lines[3].w[0]);
+});
+test('listening: the small models write nothing down, and a song heard only in part is not noted', async () => {
+  expect((await sing(ready(), { none: true }, 168, 'normal')).said.at(-1).state).toBe('none');
+  const dir = ready();
+  await sing(dir, { none: true }, 60);
+  expect(require('fs').existsSync(join(dir, 'nb-listen', 'songs.json'))).toBe(false);
+});
+test('writing down: a model that lost its way, and what it says about music without words, are left out', () => {
+  const w = (s: string, t: number) => s.split(' ').map((x, i) => [x, t + i * 0.4]),
+    real = Array.from({ length: 24 }, (_, i) => word(i)).join(' ');
+  const t = F.write([{ from: 0, to: 12, words: w(real, 1) }, { from: 12, to: 24, words: w(Array(20).fill('la').join(' '), 13) }, { from: 24, to: 36, words: w('Thank you for watching', 26) }]);
+  expect(t).toContain(word(3));
+  expect(t).not.toContain('watching');
+  expect(t.split('la<').length + (t.match(/>la\b/g) || []).length).toBeLessThan(12);
+  expect(F.write([{ from: 0, to: 12, words: w('only a few words', 1) }])).toBe('');
+});
+test('the models: picked, kept and taken away again, without touching what the others need', () => {
+  const dir = ready(),
+    mk = () => make({ net: {}, dir, ask: async () => ({}), tell() {}, sound: async () => null }),
+    l = mk();
+  expect(l.models().list.map((x: any) => x.picked)).toEqual([false, true, false, false]);
+  l.use('max');
+  l.use('nonsense');
+  expect(mk().models().list[3].picked).toBe(true);
+  l.drop('light');
+  expect(l.models().list.map((x: any) => x.there)).toEqual([false, true, true, true]);
+  for (const x of make.LEVELS) for (const [, url, size, hash] of x.files) {
+    expect(url).toMatch(/^https:\/\/(huggingface\.co\/onnx-community\/[\w.-]+\/resolve\/[0-9a-f]{40}|cdn\.jsdelivr\.net\/npm\/[@\w/.-]+@\d)/);
+    expect(size).toBeGreaterThan(100);
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  }
+});
+test('the Spotify app: the sound gets its place in the song, a pause or a jump begins anew', () => {
+  const h = require('../mod/hear.cjs')(),
+    piece = (ms: number, v = 900) => h.take(ms + ' ' + Buffer.from(new Int16Array(8000).fill(v).buffer).toString('base64')),
+    T = 1700000000,
+    s = { title: 'a', artist: 'b', dur: 200, paused: false };
+  for (let i = 0; i < 20; i++) {
+    if (i % 2 == 0) h.song({ ...s, pos: 50 + i / 2 }, T + i / 2);
+    piece((T + (i + 1) / 2) * 1000);
+  }
+  let x = h.listen(8);
+  expect(Math.abs(x.to - 60)).toBeLessThan(0.01);
+  expect(Math.abs(x.from - 52)).toBeLessThan(0.01);
+  expect(Buffer.from(x.sound, 'base64').length).toBe(8 * 32000);
+  h.take('nonsense');
+  h.song({ ...s, pos: 120 }, T + 10);
+  expect(h.listen(8)).toBe(null);
+  for (let i = 20; i < 40; i++) piece((T + (i + 1) / 2) * 1000, 0);
+  expect(h.listen(8).loud).toBe(0);
+  h.song({ ...s, pos: 130, paused: true }, T + 20);
+  expect(h.listen(8)).toBe(null);
+  h.song(null);
+  expect(h.at().child).toBe(false);
 });

@@ -58,6 +58,7 @@
   };
   // name, address, needs a login
   const LOOK = 'look',
+    EARS = 'ears',
     SPOT = 'spotify',
     QUEUE = 'queue',
     TABS = [
@@ -194,6 +195,17 @@
   #nb .looks canvas{margin-bottom:8px}
   #nb .glass{width:min(540px,100%);background:#020304;border:3px solid #2c353e;border-radius:26px;padding:12px 16px}
   #nb .glass canvas{border-radius:12px}
+  #nb .about{max-width:860px;line-height:1.5;color:#aab6c1;margin:0 0 20px}
+  #nb .models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:860px;margin-top:20px}
+  #nb .model{display:flex;flex-direction:column;gap:6px}
+  #nb .model button[aria-pressed]{flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;padding:16px 18px;border-radius:10px;background:#151b21;border:2px solid transparent;white-space:normal}
+  #nb .model button[aria-pressed]:hover{background:#202932}
+  #nb .model button[aria-pressed=true]{border-color:#ef4b35}
+  #nb .model b{font-size:20px;color:#fff}
+  #nb .model span{color:#aab6c1;line-height:1.4}
+  #nb .model em{font-style:normal;color:#ffd84a;margin-top:auto}
+  #nb .model .drop{align-self:flex-start;padding:4px 18px;background:none;color:#8c98a4}
+  #nb .model .drop:hover{color:#fff}
   #nb .pick{display:flex;flex-wrap:wrap;gap:10px}
   #nb .pick button{padding:9px 16px;border-radius:6px;background:#151b21;border:2px solid transparent;display:flex;gap:10px;align-items:center}
   #nb .pick button:hover{background:#202932}
@@ -294,7 +306,7 @@
     api?.sc({ do: 'start' });
     draw();
     player();
-    (at.path == LOOK ? nav.querySelector('[aria-current=true]') : findE.input).focus({ preventScroll: true });
+    (at.path == LOOK || at.path == EARS ? nav.querySelector('[aria-current=true]') : findE.input).focus({ preventScroll: true });
     tick();
   };
   NB.musicShow = show;
@@ -342,7 +354,7 @@
     asked = performance.now();
     shut();
     if (at.path != QUEUE) api?.sc({ do: 'queueOff' });
-    if (at.path != LOOK && at.path != SPOT && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
+    if (at.path != LOOK && at.path != EARS && at.path != SPOT && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
     draw();
   }
   function go(next, keep = true) {
@@ -614,13 +626,14 @@
     const path = at.path;
     for (const b of nav.querySelectorAll('[data-p]')) b.setAttribute('aria-current', b.dataset.p == path);
     chips();
-    findE.form.hidden = path == LOOK;
+    findE.form.hidden = path == LOOK || path == EARS;
     findE.back.hidden = !trail.length;
     nav.querySelector('.in').hidden = user !== false || path == SPOT;
     if (document.activeElement !== findE.input || !findE.input.value)
       findE.input.placeholder = path == SPOT ? 'Search in the Spotify app' : 'Search SoundCloud';
     findE.input.setAttribute('aria-label', findE.input.placeholder);
     if (path == LOOK) return phone();
+    if (path == EARS) return ears();
     looks = [];
     if (path == SPOT) return spotify();
     const say = (text, ...l) => {
@@ -735,7 +748,7 @@
   // asks for the list while the page is open; only a changed one comes back
   let asking = false;
   async function tick() {
-    if (!open || web || asking || !api || at.path == LOOK || at.path == SPOT || closed() || failed) return;
+    if (!open || web || asking || !api || at.path == LOOK || at.path == EARS || at.path == SPOT || closed() || failed) return;
     const want = at;
     asking = true;
     try {
@@ -762,6 +775,56 @@
     }
   }
 
+  // ---- the speech model that hears the songs, for the lyrics on the road ----
+  let earsAt = '';
+  async function ears(x) {
+    x ??= await api?.ears('get');
+    if (!x || !open || at.path != EARS) return;
+    const G = NB.G,
+      on = G.nbLyrE == 'on' && G.nbLyr != 'off',
+      had = document.activeElement?.dataset?.f,
+      grid = el('div', 'models'),
+      turn = btn('', on ? 'Switch listen along off' : 'Switch listen along on', () => {
+        if (!on && G.nbLyr == 'off') G.nbLyr = 'gothic';
+        G.nbLyrE = on ? 'off' : 'on';
+        NB.save();
+        NB.ear(!on);
+        setTimeout(ears, 60);
+      }),
+      bar = el('div', 'pick');
+    turn.dataset.f = 'turn';
+    bar.append(turn);
+    for (const l of x.list) {
+      const load = l.picked && /^loading/.test(x.ear),
+        b = btn('', null, async () => ears(await api.ears(l.picked && x.ear == 'failed' ? 'again' : 'use', l.id))),
+        size = l.mb + ' MB';
+      b.dataset.f = l.id;
+      b.setAttribute('aria-pressed', l.picked);
+      b.append(
+        el('b', '', l.name),
+        el('span', '', l.for),
+        el('em', '', load ? x.ear[0].toUpperCase() + x.ear.slice(1) : l.picked && x.ear == 'failed' ? 'Could not be loaded. Click to try again.' : l.picked && x.ear == 'gpu' ? 'This graphics card cannot run it.' : l.there ? size + ', on this PC' : size + ' to load once'),
+      );
+      const card = el('div', 'model');
+      card.append(b);
+      if (l.there && !(l.picked && on)) {
+        const d = btn('drop', 'Delete from this PC', async () => ears(await api.ears('drop', l.id)));
+        d.dataset.f = l.id + ' drop';
+        card.append(d);
+      }
+      grid.append(card);
+    }
+    const say = el('p', 'about', 'The model hears the song that plays on SoundCloud or in the Spotify app, nothing else on this PC. It finds out when the words are sung, also in remixes. Strong and Max write down songs that have no words online: play such a song once to the end, the words are there the next time. They can be wrong here and there. The sound is not kept and never leaves your PC.');
+    listE.replaceChildren(el('h2', '', 'Lyrics models'), say, bar, grid);
+    if (had) [...listE.querySelectorAll('[data-f]')].find(e => e.dataset.f == had)?.focus({ preventScroll: true });
+    earsAt = JSON.stringify(x);
+  }
+  // the progress of the loading
+  setInterval(async () => {
+    if (!open || at.path != EARS) return;
+    const x = await api?.ears('get');
+    if (x && JSON.stringify(x) != earsAt) ears(x);
+  }, 700);
   // ---- the look of the phone ----
   function phone() {
     const l = NB.look(),
@@ -1037,7 +1100,7 @@
     root.setAttribute('aria-label', 'Music');
     nav = el('nav');
     nav.append(el('b', '', 'Music'));
-    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Phone display', LOOK]]) {
+    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Phone display', LOOK], ['Lyrics models', EARS]]) {
       const b = btn('', n, () => {
         trail = [];
         go({ path }, false);

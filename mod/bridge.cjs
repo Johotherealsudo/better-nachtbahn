@@ -7,6 +7,7 @@ if (location.href.startsWith('app://game/'))
     sc: m => i.invoke('nb:sc', m),
     lyr: (title, artist, dur) => i.invoke('nb:lyr', String(title), String(artist), +dur),
     ear: on => i.send('nb:ear', !!on),
+    ears: (d, id) => i.invoke('nb:ears', { do: String(d), id: String(id || '') }),
     onWords: f => {
       i.on('nb:words', (_, x) => f(x));
     },

@@ -110,7 +110,7 @@ exports.login = run(`const b=q('.loginButton');if(!b)return false;b.click();retu
 exports.listen = seconds => `(()=>{const m=window.__nbm;let E=window.__nbe;if(!m||m.paused)return null;
  if(!E||E.m!==m||E.src!=m.currentSrc){if(E)E.end();E=window.__nbe=null;let st;try{if(m.mediaKeys)return null;st=m.captureStream()}catch{return null}if(!st.getAudioTracks().length)return null;
   const R=16000,x=new AudioContext({sampleRate:R}),a=x.createMediaStreamSource(st),p=x.createScriptProcessor(4096,1,1);
-  E=window.__nbe={m,src:m.currentSrc,ring:new Float32Array(R*20),n:0,t:-9,at:[],end(){p.onaudioprocess=null;a.disconnect();p.disconnect();x.close()}};
+  E=window.__nbe={m,src:m.currentSrc,ring:new Float32Array(R*30),n:0,t:-9,at:[],end(){p.onaudioprocess=null;a.disconnect();p.disconnect();x.close()}};
   p.onaudioprocess=e=>{if(m.paused||m.seeking)return;const t=m.currentTime,b=e.inputBuffer.getChannelData(0);if(Math.abs(t-E.t-b.length/R)>.5){E.n=0;E.at=[]}E.t=t;
    for(let i=0;i<b.length;i++)E.ring[(E.n+i)%E.ring.length]=b[i];E.n+=b.length;E.at.push(t-E.n/R);if(E.at.length>45)E.at.shift()};
   a.connect(p);p.connect(x.destination);x.resume();return null}

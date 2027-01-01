@@ -217,6 +217,12 @@ ipcMain.on('bs:ear', (e, on) => {
   listen.on(lyrics && ear);
   tellWords(words);
 });
+ipcMain.handle('bs:ears', (e, m) => {
+  if (!fromPage(e)) return null;
+  if (m?.do == 'use') listen.use(m.id);
+  if (m?.do == 'drop') listen.drop(m.id);
+  return listen.models();
+});
 ipcMain.on('bs:news', (e, l) => fromPage(e) && put({ friends: l && list(l) }));
 require('./signal.cjs').install(
   ipcMain,

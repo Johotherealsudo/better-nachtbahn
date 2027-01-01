@@ -1,5 +1,10 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <title>Better Nachtbahn, ears</title>
-<script type="importmap">{ "imports": { "onnxruntime-web/webgpu": "/ort.js" } }</script>
+<script>
+  const m = document.createElement('script');
+  m.type = 'importmap';
+  m.textContent = JSON.stringify({ imports: { 'onnxruntime-web/webgpu': location.search == '?gpu' ? '/gpu/ort.js' : '/ort.js' } });
+  document.currentScript.after(m);
+</script>
 <script type="module" src="/ears.js"></script>
