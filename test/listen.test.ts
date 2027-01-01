@@ -392,3 +392,43 @@ test('listening: the same song started again has the words that were written dow
     l.close();
   }
 });
+test('words the player pasted: cleaned, laid on what was written down, and forgotten again', async () => {
+  const dir = ready(),
+    bare = lines.map(l => l.w.join(' ')).join('\n'),
+    page = '12 Contributors\nNowhere Lyrics\n[Verse 1]\n' + bare + '\nYou might also like\n5Embed';
+  expect(F.clean(page)).toBe(bare);
+  await sing(dir, { none: true });
+  const said: any[] = [],
+    s = { title: 'Nowhere', artist: 'x', dur: 170, paused: false, from: 'sc', pos: 1 },
+    l = make({ net: {}, dir, ask: async () => ({ none: true }), tell: (x: any) => x && said.push(x), sound: async () => null });
+  l.use('strong');
+  l.on(true);
+  expect(l.give(page)).toBe(false);
+  l.song(s);
+  expect(l.give('too short')).toBe(false);
+  expect(l.give(page)).toBe(true);
+  l.song(s);
+  await Bun.sleep(5);
+  const got = F.words(said.at(-1).text);
+  expect(said.at(-1).state).toBe('there');
+  expect(got.length).toBe(sung.length);
+  got.forEach((g: any, i: number) => expect(Math.abs(g.t - sung[i].t)).toBeLessThan(0.5));
+  expect(l.its().text).toBe(bare);
+  l.give('');
+  l.song(s);
+  await Bun.sleep(5);
+  expect(l.its().text).toBe('');
+  l.close();
+});
+test('words without times: a song that starts again at once still gets them from a slow model', async () => {
+  const dir = ready(),
+    bare = lines.map(l => l.w.join(' ')).join('\n'),
+    said = (await (async () => {
+      slow = 25;
+      const r = await sing(dir, { none: true, plain: bare }, 168, 'max', 'sc', { title: 'Nowhere', artist: 'x', dur: 170, paused: false, from: 'sc', pos: 0.5 });
+      slow = 0;
+      return r;
+    })()).said;
+  expect(said.at(-1).state).toBe('there');
+  expect(F.words(said.at(-1).text).length).toBeGreaterThan(sung.length * 0.95);
+});

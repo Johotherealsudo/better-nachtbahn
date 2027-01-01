@@ -184,6 +184,15 @@ function retime(text, segs) {
     .map(x => x.l)
     .join('\n');
 }
+// A text the player pasted from a page with lyrics: what belongs to the page and not to the song is left out
+const clean = text =>
+  String(text || '')
+    .slice(0, 20000)
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(l => l.replace(/[<>]/g, '').replace(/^\s*\[\d+:[\d.]+\]/, '').trim())
+    .filter(l => l && !/^[[(].*[\])]$/.test(l) && !/^(\d*\s*embed|you might also like|see .* live|get tickets.*|\d+ contributors?.*|translations?|read more|.{1,80} lyrics)$/i.test(l))
+    .join('\n');
 // a text without any times and everything that was heard of the song, [{from, to, words: [[word, second]]}] -> the text with a time for each line, or ''
 function learn(text, all) {
   const lines = String(text || '')
@@ -304,4 +313,4 @@ function write(all) {
   if (lines.reduce((n, x) => n + x.length, 0) < 20) return '';
   return lines.map(x => `[${mark(x[0].t)}]` + x.map(w => `<${mark(w.t)}>${w.w.replace(/[.,]$/, '')}`).join(' ')).join('\n');
 }
-module.exports = { write, learn, words, retime, follow, lay, plain, alike, LATE };
+module.exports = { clean, write, learn, words, retime, follow, lay, plain, alike, LATE };

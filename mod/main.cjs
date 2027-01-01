@@ -421,6 +421,13 @@ ipcMain.handle('nb:ears', (e, m) => {
   if (m?.do == 'use') listen.use(m.id);
   if (m?.do == 'drop') listen.drop(m.id);
   if (m?.do == 'again') listen.again();
+  if (m?.do == 'song') return { on: listen.isOn(), song: listen.its() };
+  if (m?.do == 'words') return listen.give(String(m.id || ''));
+  // the page is opened in the player's own browser, the mod reads nothing there
+  if (m?.do == 'find') {
+    const x = listen.its();
+    return !!x && shell.openExternal('https://genius.com/search?q=' + encodeURIComponent(`${x.artist} ${x.title}`.slice(0, 150))).then(() => true, () => false);
+  }
   return listen.models();
 });
 app.on('will-quit', () => listen.close());

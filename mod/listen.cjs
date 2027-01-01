@@ -9,7 +9,7 @@ const { BrowserWindow, session } = require('electron'),
   site = require('./site.cjs'),
   { LEVELS } = require('./ears.cjs'),
   { Readable } = require('stream'),
-  { follow, words, retime, learn, write } = require('./follow.cjs');
+  { clean, follow, words, retime, learn, write, LATE } = require('./follow.cjs');
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WINDOW = 12, // seconds the model hears at once
   EVERY = 4000,
@@ -199,6 +199,27 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     } catch {}
     return (noted = noted && typeof noted == 'object' && !Array.isArray(noted) ? noted : {});
   };
+  // the words the player pasted, by song
+  const mine = path.join(home, 'words.json');
+  let pasted = null;
+  const given = () => {
+    if (pasted) return pasted;
+    try {
+      pasted = JSON.parse(fs.readFileSync(mine, 'utf8'));
+    } catch {}
+    return (pasted = pasted && typeof pasted == 'object' && !Array.isArray(pasted) ? pasted : {});
+  };
+  const store = (file, x) => {
+    try {
+      fs.mkdirSync(home, { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(x));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // what the model wrote down of a whole song already holds the times for the right words
+  const known = (text, old, dur) => (old?.rank && old.to > dur * 0.85 ? learn(text, [{ from: 0, to: old.to, words: words(old.text).map(w => [w.w, w.t + LATE]) }]) : '');
   const fine = n => Array.isArray(n?.segs) && n.segs.length < 60 && n.segs.every(s => s && s.at >= 0 && s.rate > 0.3 && s.rate < 3 && (s.b === null || Number.isFinite(s.b)));
   function keep(s, segs) {
     const all = notes(),
@@ -208,10 +229,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     delete all[s.key];
     all[s.key] = s.written ? { text: s.written, to: Math.round(s.done), rank: level.rank } : s.learned ? { text: s.learned, to: Math.round(s.to) } : { segs, to: Math.round(s.to), ...(s.picked != null && { pick: s.picked }) };
     for (const k of Object.keys(all).slice(0, -300)) delete all[k];
-    try {
-      fs.mkdirSync(home, { recursive: true });
-      fs.writeFileSync(note, JSON.stringify(all));
-    } catch {}
+    store(note, all);
   }
   // ---- a song ----
   // one of several songs with this name is the one that is heard
@@ -224,7 +242,8 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     s.state = s.text ? 'there' : 'remix';
   }
   async function begin(s) {
-    const r = await ask(s.title, s.artist, s.dur);
+    const own = given()[s.key],
+      r = own ? { none: true, plain: own } : await ask(s.title, s.artist, s.dur);
     if (now != s) return;
     const base = r.text || r.base,
       old = notes()[s.key];
@@ -242,6 +261,12 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
       return say();
     }
     if (!base) {
+      // the right words are known by now, and their times were already heard
+      const text = r.plain && known(r.plain, old, s.dur);
+      if (text) {
+        keep(Object.assign(s, { learned: text, text, state: 'there', full: true, to: s.dur }));
+        return say();
+      }
       // a text only the model wrote is shown until the real one, found by now, has its times
       if (r.plain && typeof old?.text == 'string') Object.assign(s, { text: old.text, state: 'there', full: !old.rank });
       else if (!r.failed && !r.plain && on && level.writes) Object.assign(s, { write: true, state: 'write' });
@@ -341,7 +366,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
         const [s, x] = row.shift();
         if (!everyWord(s) || s.full) continue;
         // of a song that is over only what will be noted is worth the work
-        if (now != s && !(s.write && s.to > Math.min(EARLY, s.dur * 0.5) && !s.hole && s.first < 15)) continue;
+        if (now != s && !((s.write ? s.to > Math.min(EARLY, s.dur * 0.5) : s.plain && s.to > s.dur * 0.85) && !s.hole && s.first < 15)) continue;
         await (awake || open());
         const heard = await hearWords(s, x);
         if (!heard) continue;
@@ -349,7 +374,10 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
         s.done = x.to;
         if (s.tries) choose(s, x, heard);
         else if (s.write) down(s);
-        else if (x.to > s.dur * 0.9 && !s.hole && s.first < 15 && (s.learned = learn(s.plain, s.all))) keep(s);
+        else if (x.to > s.dur * 0.85 && !s.hole && s.first < 15 && (s.learned = learn(s.plain, s.all))) {
+          keep(s);
+          ready(s, s.learned);
+        }
       }
     } catch (e) {
       row.length = 0;
@@ -379,6 +407,12 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     } else return;
     if (now == s) say();
   }
+  // the song is already played again when its text is ready: here it is
+  function ready(s, text) {
+    if (!now || now == s || now.key != s.key || (now.text && !s.learned)) return;
+    Object.assign(now, { text, state: 'there', full: !!s.learned });
+    say();
+  }
   // a song without words online: what was heard so far becomes its text
   function down(s) {
     if (s.done < Math.min(EARLY, s.dur * 0.5) || s.hole || s.first >= 15) return;
@@ -387,11 +421,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     if (text) {
       s.written = text;
       keep(s);
-      // already played again: here it is
-      if (now && now != s && now.key == s.key && !now.text) {
-        Object.assign(now, { text, state: 'there' });
-        say();
-      }
+      ready(s, text);
     }
     if (end) {
       s.full = true;
@@ -485,6 +515,25 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
       if (now) Object.assign(now, { paused: !!x.paused, from: x.from, pos: +x.pos || 0, posAt: Date.now() });
       far.song(on && x?.from == 'sp' && !now?.full ? x : null);
     },
+    // the words the player found for the song that plays. Empty: back to what is known without them
+    give: text => {
+      if (!now) return false;
+      const all = given(),
+        t = clean(text);
+      if (text && t.split(/\s+/).length < 12) return false;
+      const old = notes()[now.key];
+      // times found for other words are of no use any more, what the model itself wrote down is
+      if (old && !old.rank) {
+        delete notes()[now.key];
+        store(note, notes());
+      }
+      delete all[now.key];
+      if (t) all[now.key] = t;
+      for (const k of Object.keys(all).slice(0, -300)) delete all[k];
+      now = null; // the song begins anew with them
+      return store(mine, all);
+    },
+    its: () => now && { title: now.title, artist: now.artist, state: now.state, text: given()[now.key] || '' },
     step,
     isOn: () => on,
     ear: () => (on ? ear : ''),

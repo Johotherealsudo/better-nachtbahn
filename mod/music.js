@@ -59,6 +59,7 @@
   // name, address, needs a login
   const LOOK = 'look',
     EARS = 'ears',
+    TEXT = 'text',
     SPOT = 'spotify',
     QUEUE = 'queue',
     TABS = [
@@ -128,6 +129,9 @@
   #nb main{display:flex;flex-direction:column;min-width:0;min-height:0}
   #nb .find{display:flex;gap:10px;padding:26px 34px 14px}
   #nb input[type=search]{flex:1;min-width:0;max-width:620px;background:#171d24;border:1px solid #3a4753;border-radius:6px;color:#fff;font:inherit;font-size:19px;padding:11px 16px;user-select:text}
+  #nb textarea{display:block;width:100%;max-width:860px;height:min(46vh,420px);margin:16px 0;padding:12px 16px;
+    background:#171d24;border:1px solid #3a4753;border-radius:6px;color:#fff;font:inherit;line-height:1.45;resize:none;user-select:text}
+  #nb textarea:focus{outline:2px solid #ef4b35;outline-offset:0}
   #nb input[type=search]:focus{outline:2px solid #ef4b35;outline-offset:0}
   #nb input::placeholder{color:#8d9aa6}
   #nb .solid{background:#c93a26;color:#fff;padding:11px 22px;border-radius:6px}
@@ -306,7 +310,7 @@
     api?.sc({ do: 'start' });
     draw();
     player();
-    (at.path == LOOK || at.path == EARS ? nav.querySelector('[aria-current=true]') : findE.input).focus({ preventScroll: true });
+    (at.path == LOOK || at.path == EARS || at.path == TEXT ? nav.querySelector('[aria-current=true]') : findE.input).focus({ preventScroll: true });
     tick();
   };
   NB.musicShow = show;
@@ -354,7 +358,7 @@
     asked = performance.now();
     shut();
     if (at.path != QUEUE) api?.sc({ do: 'queueOff' });
-    if (at.path != LOOK && at.path != EARS && at.path != SPOT && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
+    if (at.path != LOOK && at.path != EARS && at.path != TEXT && at.path != SPOT && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
     draw();
   }
   function go(next, keep = true) {
@@ -626,7 +630,7 @@
     const path = at.path;
     for (const b of nav.querySelectorAll('[data-p]')) b.setAttribute('aria-current', b.dataset.p == path);
     chips();
-    findE.form.hidden = path == LOOK || path == EARS;
+    findE.form.hidden = path == LOOK || path == EARS || path == TEXT;
     findE.back.hidden = !trail.length;
     nav.querySelector('.in').hidden = user !== false || path == SPOT;
     if (document.activeElement !== findE.input || !findE.input.value)
@@ -634,6 +638,7 @@
     findE.input.setAttribute('aria-label', findE.input.placeholder);
     if (path == LOOK) return phone();
     if (path == EARS) return ears();
+    if (path == TEXT) return text();
     looks = [];
     if (path == SPOT) return spotify();
     const say = (text, ...l) => {
@@ -748,7 +753,7 @@
   // asks for the list while the page is open; only a changed one comes back
   let asking = false;
   async function tick() {
-    if (!open || web || asking || !api || at.path == LOOK || at.path == EARS || at.path == SPOT || closed() || failed) return;
+    if (!open || web || asking || !api || at.path == LOOK || at.path == EARS || at.path == TEXT || at.path == SPOT || closed() || failed) return;
     const want = at;
     asking = true;
     try {
@@ -825,6 +830,48 @@
     const x = await api?.ears('get');
     if (x && JSON.stringify(x) != earsAt) ears(x);
   }, 700);
+  // ---- words the player pastes, for a song that has none or wrong ones ----
+  let textFor = '';
+  async function text() {
+    const x = await api?.ears('song');
+    if (!x || !open || at.path != TEXT) return;
+    const s = x.song,
+      bar = el('div', 'pick'),
+      area = el('textarea');
+    textFor = s ? s.artist + s.title : '';
+    const say = el('p', 'about', !x.on
+      ? 'Switch listen along on first (Lyrics models). Then play a song on SoundCloud or in the Spotify app.'
+      : !s
+        ? 'Play a song on SoundCloud or in the Spotify app first.'
+        : `${s.artist} – ${s.title}\n\nAre the words missing or wrong? Open the song on Genius in your browser, copy its lyrics, paste them here. The speech model finds out when each word is sung: play the song once to the end, then start it again. Your text stays on this PC.`);
+    listE.replaceChildren(el('h2', '', 'Lyrics text'), say);
+    if (!x.on || !s) return;
+    area.value = s.text;
+    area.spellcheck = false;
+    area.setAttribute('aria-label', 'Lyrics of this song');
+    area.placeholder = 'Paste the lyrics here';
+    const find = btn('', 'Find on Genius', async () => (await api.ears('find')) === false && toast('The browser could not be opened'));
+    const use = btn('', 'Use this text', async () => {
+      if (!area.value.trim()) return toast('There is no text yet');
+      toast((await api.ears('words', area.value)) ? 'Kept. Start the song from the beginning.' : 'That is too short for a song', 4000);
+    });
+    bar.append(find, use);
+    if (s.text)
+      bar.append(
+        btn('', 'Remove my text', async () => {
+          await api.ears('words', '');
+          toast('Removed');
+          setTimeout(text, 1500);
+        }),
+      );
+    listE.append(bar, area);
+  }
+  // another song plays: its own text, unless somebody is writing
+  setInterval(async () => {
+    if (!open || at.path != TEXT || document.activeElement?.tagName == 'TEXTAREA') return;
+    const s = (await api?.ears('song'))?.song;
+    if (s && s.artist + s.title != textFor) text();
+  }, 1000);
   // ---- the look of the phone ----
   function phone() {
     const l = NB.look(),
@@ -982,7 +1029,7 @@
   };
 
   // ---- keys and controller: arrows and cross go to the nearest button in that direction ----
-  const all = () => [...(menu ? menu.box : root).querySelectorAll('button,input')].filter(e => !e.disabled && e.offsetParent);
+  const all = () => [...(menu ? menu.box : root).querySelectorAll('button,input,textarea')].filter(e => !e.disabled && e.offsetParent);
   function move(dx, dy) {
     const a = document.activeElement,
       from = a !== root && root.contains(a) && a.offsetParent ? a.getBoundingClientRect() : null;
@@ -1077,8 +1124,9 @@
     }
     if (web) return;
     const a = document.activeElement,
-      typing = a === findE.input,
+      typing = a === findE.input || a?.tagName == 'TEXTAREA',
       d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code];
+    if (d && a?.tagName == 'TEXTAREA') return;
     if (d && !(typing && d[0])) {
       e.preventDefault();
       move(...d);
@@ -1100,7 +1148,7 @@
     root.setAttribute('aria-label', 'Music');
     nav = el('nav');
     nav.append(el('b', '', 'Music'));
-    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Phone display', LOOK], ['Lyrics models', EARS]]) {
+    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Phone display', LOOK], ['Lyrics models', EARS], ['Lyrics text', TEXT]]) {
       const b = btn('', n, () => {
         trail = [];
         go({ path }, false);
