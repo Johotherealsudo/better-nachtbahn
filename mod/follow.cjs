@@ -190,7 +190,7 @@ function learn(text, all) {
       .split('\n')
       .map(l => l.trim())
       .filter(l => l && !/^\[.*\]$/.test(l)),
-    K = lines.flatMap((l, n) => l.split(/\s+/).map(w => ({ w: plain(w), n })).filter(k => k.w));
+    K = lines.flatMap((l, n) => l.split(/\s+/).map((w, i) => ({ w: plain(w), n, i })).filter(k => k.w));
   // of two windows that overlap each word is taken once, from the one where it lies further inside
   const H = all
     .flatMap((a, i) => {
@@ -209,25 +209,59 @@ function learn(text, all) {
       D[i * W + j] = Math.max(D[(i + 1) * W + j], D[i * W + j + 1], alike(H[j].w, K[i].w) ? D[(i + 1) * W + j + 1] + worth(K[i].w) : 0);
   const got = lines.map(() => []);
   for (let i = 0, j = 0; i < K.length && j < H.length; )
-    if (alike(H[j].w, K[i].w) && D[i * W + j] == D[(i + 1) * W + j + 1] + worth(K[i].w)) got[K[i++].n].push(H[j++].t);
+    if (alike(H[j].w, K[i].w) && D[i * W + j] == D[(i + 1) * W + j + 1] + worth(K[i].w)) got[K[i].n].push({ i: K[i++].i, t: H[j++].t });
     else if (D[i * W + j] == D[(i + 1) * W + j]) i++;
     else j++;
-  // a line counts with two words close together
-  const at = got.map(t => (t.length > 1 && t.at(-1) - t[0] < 12 ? t[0] : null)),
-    sure = at.filter(t => t != null).length;
+  // a line counts with two words that fit together: nobody takes longer than this from one to the other
+  const near = (a, b) => b.t > a.t && b.t - a.t < 1.5 + 1.2 * (b.i - a.i),
+    fit = got.map(t => {
+      let best = [],
+        run = [];
+      for (const x of t) {
+        run = run.length && near(run.at(-1), x) ? [...run, x] : [x];
+        if (run.length > best.length) best = run;
+      }
+      return best.length > 1 ? best : null;
+    }),
+    sure = fit.filter(Boolean).length;
   if (sure < lines.length * 0.55) return '';
+  // every word gets its time: the heard ones theirs, those between them an even share, those at the ends the pace of the line
+  const spans = lines.map((l, n) => {
+    const f = fit[n];
+    if (!f) return null;
+    const count = l.split(/\s+/).length,
+      pace = Math.min(0.5, Math.max(0.12, (f.at(-1).t - f[0].t) / (f.at(-1).i - f[0].i)));
+    return Array.from({ length: count + 1 }, (_, i) => {
+      if (i <= f[0].i) return f[0].t - (f[0].i - i) * pace;
+      if (i >= f.at(-1).i) return f.at(-1).t + (i - f.at(-1).i) * pace;
+      const b = f.findIndex(x => x.i >= i),
+        p = f[b - 1],
+        q = f[b];
+      return p.t + ((q.t - p.t) * (i - p.i)) / (q.i - p.i);
+    });
+  });
+  // lines nobody heard share the room between their neighbours
+  for (let n = 0; n < lines.length; n++) {
+    if (spans[n]) continue;
+    let b = n;
+    while (b < lines.length && !spans[b]) b++;
+    const from = spans[n - 1]?.at(-1),
+      to = spans[b]?.[0],
+      all = lines.slice(n, b).map(l => l.split(/\s+/).length),
+      sum = all.reduce((x, y) => x + y, 0);
+    if (from != null && to != null && to - from < 30 && to - from > sum * 0.1) {
+      const step = Math.min(0.6, (to - from) / sum);
+      let t = from;
+      for (let k = n; k < b; k++) spans[k] = Array.from({ length: all[k - n] + 1 }, (_, i) => t + i * step), (t = spans[k].at(-1));
+    }
+    n = b - 1;
+  }
+  let last = 0;
   return lines
     .map((l, n) => {
-      let t = at[n];
-      if (t == null) {
-        let a = n,
-          b = n;
-        while (a >= 0 && at[a] == null) a--;
-        while (b < at.length && at[b] == null) b++;
-        if (a < 0 || b >= at.length || at[b] - at[a] > 30) return '';
-        t = at[a] + ((at[b] - at[a]) * (n - a)) / (b - a);
-      }
-      return `[${mark(Math.max(0, t))}]${l}`;
+      if (!spans[n]) return '';
+      const t = spans[n].map(x => (last = Math.max(last, x)));
+      return `[${mark(t[0])}]${l.split(/\s+/).map((w, i) => `<${mark(t[i])}>${w.replace(/[<>[\]]/g, '')} `).join('')}<${mark(t.at(-1))}>`;
     })
     .filter(Boolean)
     .join('\n');

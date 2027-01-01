@@ -240,7 +240,8 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
       return say();
     }
     if (!base) {
-      if (r.plain && typeof old?.text == 'string') Object.assign(s, { text: old.text, state: 'there', full: true });
+      // a text only the model wrote is shown until the real one, found by now, has its times
+      if (r.plain && typeof old?.text == 'string') Object.assign(s, { text: old.text, state: 'there', full: !old.rank });
       else if (!r.failed && !r.plain && on && level.writes) Object.assign(s, { write: true, state: 'write' });
       else Object.assign(s, { state: r.failed ? 'failed' : r.plain ? 'learn' : 'none' });
       if (r.failed) setTimeout(() => now == s && begin(s), 30000);

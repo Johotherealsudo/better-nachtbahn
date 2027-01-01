@@ -311,3 +311,45 @@ test('the Spotify app: the sound gets its place in the song, a pause or a jump b
   h.song(null);
   expect(h.at().child).toBe(false);
 });
+test('words without times: every word gets the time it is heard at, unheard ones lie between their neighbours', () => {
+  const L = Array.from({ length: 10 }, (_, n) => Array.from({ length: 5 }, (_, i) => word(n * 5 + i))),
+    at = (n: number, i: number) => 10 + n * 4 + i * 0.5,
+    all = [0, 1].map(k => ({
+      from: k * 25,
+      to: k * 25 + 30,
+      // every seventh word and the whole sixth line are not heard
+      words: L.flatMap((l, n) => l.map((w, i) => [w, at(n, i) + F.LATE, n * 5 + i] as any)).filter(([, t, x]) => t >= k * 25 && t < k * 25 + 30 && x % 7 != 3 && (x / 5 | 0) != 5).map(([w, t]) => [w, t]),
+    })),
+    got = F.words(F.learn(L.map(l => l.join(' ')).join('\n'), all));
+  expect(got.length).toBe(50);
+  got.forEach((g: any, x: number) => {
+    const n = (x / 5) | 0;
+    expect(F.plain(g.w)).toBe(F.plain(L[n][x % 5]));
+    if (n != 5) expect(Math.abs(g.t - at(n, x % 5))).toBeLessThan(0.15);
+    else expect(g.t > at(4, 4) && g.t < at(6, 0)).toBe(true);
+    if (x) expect(g.t).toBeGreaterThanOrEqual(got[x - 1].t);
+  });
+  expect(F.learn(L.map(l => l.map(() => 'different').join(' ')).join('\n'), all)).toBe('');
+});
+test('the search: an artist written with or without a gap, and words of another length only without times', async () => {
+  const lrc = Array.from({ length: 20 }, (_, i) => `[00:${10 + i}.00]line number ${i} of it`).join('\n'),
+    bare = 'these are the words of it, one after the other, '.repeat(4),
+    mk = (list: any[]) =>
+      require('../mod/lyrics.cjs')(
+        {
+          fetch: async (u: string) => {
+            const q = new URL(u).searchParams,
+              by = q.get('artist_name')?.toLowerCase();
+            const body = u.includes('lrclib') ? list.filter(x => !by || x.artistName.toLowerCase() == by).filter(x => !q.get('q') || (x.artistName + ' ' + x.trackName).toLowerCase() == q.get('q')!.toLowerCase()) : '';
+            return { ok: true, status: 200, text: async () => (body ? JSON.stringify(body) : '') };
+          },
+        },
+        mkdtempSync(join(tmpdir(), 'nb-'))
+      );
+  const one = { artistName: 'Mononame', trackName: 'Red Car', duration: 165, syncedLyrics: lrc, plainLyrics: bare },
+    two = { ...one, artistName: 'Mono Name' };
+  expect((await mk([one])('Red Car', 'Mono Name', 165)).text).toBe(lrc);
+  expect((await mk([two])('Red Car', 'Mononame', 165)).text).toBe(lrc);
+  expect((await mk([{ ...one, artistName: 'Somebody' }])('Red Car', 'Mono Name', 165)).text).toBeUndefined();
+  expect((await mk([{ ...one, duration: 120, syncedLyrics: null }])('Red Car', 'Mono Name', 165)).plain).toBe(bare);
+});

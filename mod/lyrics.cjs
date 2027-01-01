@@ -101,13 +101,24 @@ function same(a, b) {
     .sort((x, y) => x - y);
   return Math.abs(d[d.length >> 1]) < 0.3 && d[Math.floor(d.length * 0.8)] - d[Math.floor(d.length * 0.2)] < 0.8;
 }
+// the same artist? "Yung Palo" is "Yungpalo" for others, so it is also compared without the gaps
+const joined = s => plain(s).replaceAll(' ', '');
+function sameArtist(who) {
+  const names = new Set(plain(who.join(' ')).split(' ').filter(w => w.length > 1)),
+    whole = who.map(joined).filter(w => w.length > 3);
+  return artist => {
+    if (!names.size) return true;
+    if (plain(artist).split(' ').some(w => names.has(w))) return true;
+    return String(artist || '').split(/[,;&]|\s+(?:feat\.?|ft\.?|x)\s+/i).some(a => whole.includes(joined(a)));
+  };
+}
 // the entry that is this very recording: name, artist and length fit, or the words or times would be wrong
 function best(list, title, dur, who, any = false) {
   const want = plain(title),
-    names = new Set(plain(who).split(' ').filter(w => w.length > 1));
+    his = sameArtist([].concat(who));
   const fit = (Array.isArray(list) ? list : [])
     .filter(x => typeof x?.syncedLyrics == 'string' && x.syncedLyrics.length < 60000)
-    .filter(x => !names.size || plain(x.artistName).split(' ').some(w => names.has(w)))
+    .filter(x => his(x.artistName))
     .map(x => ({ x, name: plain(tidy(x.trackName)), off: Math.abs((+x.duration || 0) - dur) }))
     .filter(({ name, off }) => name && (any || off <= 4) && (` ${want} `.includes(` ${name} `) || ` ${name} `.includes(` ${want} `)))
     .map(f => {
@@ -125,17 +136,19 @@ function best(list, title, dur, who, any = false) {
   const long = fit.filter(f => f == first || same(first.at, f.at)).map(f => +f.x.duration || 0).filter(Boolean).sort((x, y) => x - y);
   return { text: first.text, dur: long[long.length >> 1] || 0 };
 }
-// the words without times, for the very recording
+// The words without times. Another length does no harm: the model hears where each word is sung, and a wrong text is noticed there
 function bare(list, title, dur, who) {
   const want = plain(title),
-    names = new Set(plain(who).split(' ').filter(w => w.length > 1));
+    his = sameArtist([].concat(who)),
+    off = x => Math.abs((+x.duration || 0) - dur);
   return (
-    (Array.isArray(list) ? list : []).find(x => {
-      const name = plain(tidy(x?.trackName));
-      if (typeof x?.plainLyrics != 'string' || x.plainLyrics.length < 80 || x.plainLyrics.length > 20000 || !(Math.abs(x.duration - dur) <= 4) || !name) return false;
-      if (names.size && !plain(x.artistName).split(' ').some(w => names.has(w))) return false;
-      return ` ${want} `.includes(` ${name} `) || ` ${name} `.includes(` ${want} `);
-    })?.plainLyrics || ''
+    (Array.isArray(list) ? list : [])
+      .filter(x => {
+        const name = plain(tidy(x?.trackName));
+        if (typeof x?.plainLyrics != 'string' || x.plainLyrics.length < 80 || x.plainLyrics.length > 20000 || !name || !his(x.artistName)) return false;
+        return off(x) <= 4 ? ` ${want} `.includes(` ${name} `) || ` ${name} `.includes(` ${want} `) : want == name;
+      })
+      .sort((x, y) => off(x) - off(y))[0]?.plainLyrics || ''
   );
 }
 const GAP = 120; // ms between two questions
@@ -177,7 +190,7 @@ module.exports = (net, dir) => {
         return { rate: sure ? r : 1, sure };
       };
     for (const [by, name] of asks(o.name, artist)) {
-      const f = best(await get({ q: `${by} ${name}`.trim() }), name, dur, `${by} ${artist}`, true);
+      const f = best(await get({ q: `${by} ${name}`.trim() }), name, dur, [by, artist], true);
       if (!f || !f.dur) continue;
       return { base: f.text, ...speed(f.dur) };
     }
@@ -211,8 +224,15 @@ module.exports = (net, dir) => {
       let text = '',
         raw = '';
       for (const [by, name] of asks(title, artist)) {
-        const who = `${by} ${artist}`;
-        for (const q of [{ track_name: name, ...(by && { artist_name: by }) }, { q: `${by} ${name}`.trim() }]) {
+        const who = [by, artist],
+          one = by.replace(/\s+/g, '');
+        // the last two are for an artist whose name is written with or without a gap elsewhere
+        for (const q of [
+          { track_name: name, ...(by && { artist_name: by }) },
+          { q: `${by} ${name}`.trim() },
+          ...(one != by ? [{ track_name: name, artist_name: one }] : []),
+          ...(by ? [{ track_name: name }] : []),
+        ]) {
           const list = await get(q);
           text = best(list, name, dur, who);
           if (text) break;
