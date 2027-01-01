@@ -481,3 +481,39 @@ test('words without times: the next lines are told ahead while the song plays fo
   for (const i of [9, 10, 11]) expect(Math.abs((b.get(i) as number) - start(i))).toBeLessThan(0.4);
   expect(F.ahead(text, [{ from: 0, to: 20, words: [['something', 3], ['else', 4]] }], 20)).toBe('');
 });
+test('SoundCloud: what the player has loaded is heard ahead, so a song nobody has words for has them in the first play', async () => {
+  const said: any[] = [],
+    s = { title: 'Ahead', artist: 'x', dur: 170, paused: false, from: 'sc' };
+  let pos = 0,
+    live = 0;
+  const l = make({
+    net: {},
+    dir: ready(),
+    ask: async () => ({ none: true }),
+    tell: (x: any) => x && said.push([pos, x]),
+    sound: async (c: string) => {
+      if (!c.includes('early:true')) return live++, null;
+      const from = Math.max(0, +/>([\d.]+)\+\.5/.exec(c)![1]),
+        to = Math.min(170, Math.floor(pos / 10) * 10 + 20, from + 28),
+        name = 'E' + sounds_.size;
+      if (to <= from) return null;
+      sounds_.set(name, sung.map(x => [x.w, x.t + F.LATE - from]).filter(x => (x[1] as number) > 0 && (x[1] as number) < to - from));
+      return { early: true, from, to, loud: 0.2, pcm: name };
+    },
+  });
+  l.use('strong');
+  l.on(true);
+  for (pos = 0.5; pos < 168; pos += 4) {
+    l.song({ ...s, pos });
+    await Bun.sleep(1);
+    await l.step();
+  }
+  // every word after the first seconds was told before it was sung, at its right time
+  let good = 0;
+  const late = sung.filter(k => k.t > 12 && k.t < 160);
+  for (const k of late) good += +said.filter(([at]) => at <= k.t).slice(-1).some(([, x]) => F.words(x.text).some((w: any) => F.plain(w.w) == F.plain(k.w) && Math.abs(w.t - k.t) < 0.1));
+  expect(good / late.length).toBeGreaterThan(0.95);
+  expect(l.at().hole).toBeFalsy();
+  expect(live).toBe(0);
+  l.close();
+});

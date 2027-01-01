@@ -120,3 +120,25 @@ exports.listen = seconds => `(()=>{const m=window.__nbm;let E=window.__nbe;if(!m
  const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));
  const off=[...E.at].sort((a,b)=>a-b)[E.at.length>>1],to=off+E.n/R;return{from:to-n/R,to,loud:Math.sqrt(sum/n)/big,sound:btoa(s)}})()`;
 exports.deaf = `(()=>{const E=window.__nbe;window.__nbe=null;if(E)E.end()})()`;
+// The player loads 15 to 30 seconds ahead. Those pieces are remembered as they come in (the last eight, in the page's memory only), so that words nobody has times for
+// can be found before they are sung. A protected song comes in locked pieces: they are not kept and not touched.
+exports.early = `(()=>{if(window.__nbq||!window.MediaSource)return;const Q=window.__nbq={urls:new WeakMap(),of:new WeakMap(),list:[]},
+ make=URL.createObjectURL,add=MediaSource.prototype.addSourceBuffer,put=SourceBuffer.prototype.appendBuffer;
+ URL.createObjectURL=function(o){const u=make.apply(this,arguments);if(o instanceof MediaSource)Q.urls.set(o,u);return u};
+ MediaSource.prototype.addSourceBuffer=function(type){const b=add.apply(this,arguments);if(/^audio\\/mp4/.test(type)){const e={ms:this,head:null,rate:0,segs:[]};Q.of.set(b,e);Q.list.push(e);if(Q.list.length>3)Q.list.shift()}return b};
+ const find=(u,name,from=0)=>{const c=[...name].map(x=>x.charCodeAt(0));for(let i=from;i+4<u.length;i++)if(u[i]==c[0]&&u[i+1]==c[1]&&u[i+2]==c[2]&&u[i+3]==c[3])return i;return -1};
+ SourceBuffer.prototype.appendBuffer=function(data){try{const e=Q.of.get(this);
+  if(e){const u=new Uint8Array(data.buffer?data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength):data.slice(0)),v=new DataView(u.buffer),top=u.subarray(0,4000);
+  if(find(top,'moov')>=0){const i=find(u,'mdhd');e.head=i<0||find(u,'enca')>=0||find(u,'sinf')>=0?null:u;e.rate=i<0?0:v.getUint32(i+(u[i+4]?24:16))}
+  const t=find(top,'tfdt');if(t>=0&&e.head&&e.rate){const at=(u[t+4]?v.getUint32(t+8)*4294967296+v.getUint32(t+12):v.getUint32(t+8))/e.rate+this.timestampOffset;e.segs=e.segs.filter(x=>Math.abs(x.at-at)>.5);e.segs.push({at,u,own:e.head===u,x:null});if(e.segs.length>8)e.segs.shift()}
+  else if(t<0&&find(top,'moov')<0&&e.segs.length){const l=e.segs.at(-1),a=new Uint8Array(l.u.length+u.length);a.set(l.u);a.set(u,l.u.length);l.u=a;l.x=null;l.full=true}}}catch{} // the sound comes after its head
+  return put.apply(this,arguments)}})()`;
+// what is loaded from that second on, at most `most` seconds of it. dur: the song that is meant, so that the sound of the one before is never taken for it
+exports.ahead = (from, most, dur) => `(async()=>{const m=window.__nbm,Q=window.__nbq,R=16000;if(!m||!Q||m.mediaKeys||Math.abs(m.duration-${+dur})>2.5)return null;
+ const e=Q.list.find(e=>Q.urls.get(e.ms)==m.currentSrc);if(!e||!e.head)return null;const l=e.segs.filter(x=>x.full||x.u.length>20000).sort((a,b)=>a.at-b.at);
+ for(const x of l)if(!x.x){const h=x.own?[]:e.head,all=new Uint8Array(h.length+x.u.length);all.set(h);all.set(x.u,h.length);
+  const d=await new OfflineAudioContext(1,1,R).decodeAudioData(all.buffer),a=d.getChannelData(0),b=d.numberOfChannels>1?d.getChannelData(1):a;x.x=Float32Array.from(a,(v,i)=>(v+b[i])/2)}
+ const end=x=>x.at+x.x.length/R;let i=l.findIndex(x=>end(x)>${+from}+.5);if(i<0)return null;const a=Math.max(l[i].at,${+from});let z=end(l[i]);const use=[l[i]];while(l[++i]&&Math.abs(l[i].at-z)<.3){use.push(l[i]);z=end(l[i])}
+ const more=z>a+${+most};z=Math.min(z,a+${+most});const n=Math.floor((z-a)*R),o=new Float32Array(n);for(const x of use){const d=Math.round((x.at-a)*R);for(let k=Math.max(0,-d);k<x.x.length&&k+d<n;k++)o[k+d]=x.x[k]}
+ let big=0,sum=0;for(const v of o){const w=Math.abs(v);if(w>big)big=w;sum+=w*w}const c=new Int16Array(n);if(big>.001)for(let k=0;k<n;k++)c[k]=o[k]/big*32000;
+ const u=new Uint8Array(c.buffer);let s='';for(let k=0;k<u.length;k+=32768)s+=String.fromCharCode(...u.subarray(k,k+32768));return{early:true,more,from:a,to:a+n/R,loud:big>.001?Math.sqrt(sum/n)/big:0,pcm:btoa(s)}})()`;

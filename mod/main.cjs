@@ -88,6 +88,7 @@ function open() {
   });
   c.on('did-navigate', loud);
   c.on('dom-ready', loud);
+  c.on('dom-ready', () => c.executeJavaScript(site.early).catch(() => {})); // before it plays anything
   c.on('did-finish-load', () => send('nb:state', { ready: true }));
   c.on('render-process-gone', () => {
     drop();

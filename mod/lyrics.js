@@ -177,7 +177,7 @@
           asking: ' Looking for the words of this song…',
           none: ' There are no timed words for this song.',
           remix: ' This is a remix: with "listen along" the words of the original are laid on it.',
-          write: ' This song has no words online. The speech model writes them down while it plays to the end, for the next time.',
+          write: ' This song has no words online. The speech model writes them down: on SoundCloud they come after a few seconds, with Spotify the next time it plays.',
           learn: ' The words of this song have no times. With "listen along" they are found while it plays.',
           failed: ' No answer from lrclib.net, it is tried again.',
           there: lyr.exact ? ' This song has a time for every word.' : ' This song has a time for every line, the words in between are estimated.',

@@ -250,7 +250,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     Object.assign(s, { base, own: !!r.text, plain: r.plain });
     // written down by the model the last time
     if (!base && !r.plain && !r.failed && typeof old?.text == 'string') {
-      Object.assign(s, { text: old.text, state: 'there', write: level.writes && (old.rank < level.rank || old.to < s.dur * 0.85) });
+      Object.assign(s, { text: old.text, had: old.to, state: 'there', write: level.writes && (old.rank < level.rank || old.to < s.dur * 0.85) });
       return say();
     }
     if (!base && r.guesses && !r.plain) {
@@ -340,6 +340,8 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
   }
   // Takes the sound piece by piece without a hole and puts it in a row. The model works through it at its own speed, on a busy graphics card even after the song is over
   async function grab(s) {
+    if (s.from == 'sc' && (await soon(s))) return chew();
+    if (now != s || !everyWord(s)) return;
     const least = level.win || WINDOW,
       place = s.pos + (Date.now() - s.posAt) / 1000, // in the song, now
       since = s.to != null && place > s.to ? place - s.to : 0;
@@ -359,6 +361,29 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
       s.grabs = false;
     }
     await chew();
+  }
+  // SoundCloud's player has the next seconds already: they are heard before they are sung, one piece after the other. false: it has none, so what is playing is listened to
+  async function soon(s) {
+    if (s.grabs) return true;
+    if (s.to != null && !s.early) return false; // it began the other way
+    s.grabs = true;
+    try {
+      const place = s.pos + (Date.now() - s.posAt) / 1000,
+        WIDE = Math.min(28, Math.max(20, level.win || 0)),
+        // a piece begins a little inside the one before, so that no word is cut. After a jump of the player it goes on where that is
+        from = s.to == null || place > s.to + 3 ? Math.max(0, place - 4) : Math.max(0, s.to - 9),
+        x = row.length > 2 ? null : await sound(site.ahead(from, WIDE, s.dur));
+      if (now != s || !everyWord(s)) return true;
+      if (!x?.early) return !!s.early;
+      if (x.to - x.from < 6 || (s.to != null && x.to < Math.min(s.to + 5, s.dur - 1)) || x.to <= (s.to ?? -1) + 0.5) return s.early = true;
+      if (s.to == null) s.first = x.from;
+      s.hole ||= s.to != null && x.from > s.to + 2;
+      Object.assign(s, { early: true, to: x.to });
+      if (x.loud > 0.004) row.push([s, { ...x, sound: x.pcm }]);
+      return true;
+    } finally {
+      s.grabs = false;
+    }
   }
   async function chew() {
     if (busy) return;
@@ -425,6 +450,14 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
   }
   // a song without words online: what was heard so far becomes its text
   function down(s) {
+    // heard ahead: what it says comes in time for this play already
+    if (s.early && now == s && !(s.done < s.had)) {
+      const soon = write(s.all.filter(a => a.language == s.language), 3);
+      if (soon) {
+        Object.assign(s, { text: soon, state: 'there' });
+        say();
+      }
+    }
     if (s.done < Math.min(EARLY, s.dur * 0.5) || s.hole || s.first >= 15) return;
     const text = write(s.all.filter(a => a.language == s.language)),
       end = s.done > s.dur - 8;

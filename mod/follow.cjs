@@ -380,7 +380,7 @@ const pace = f => Math.min(0.5, Math.max(0.12, (f.at(-1).t - f[0].t) / (f.at(-1)
 // what some models say about music without words
 const MADE_UP = /^(thank(s| you)( so much)?( for watching)?|you|bye|untertitel.*|subtitles? by.*|sous-titres.*|subtítulos.*|amara\.org.*|copyright.*|(please )?subscribe.*)[.! ]*$/i;
 // the words of a song that are nowhere to be found, as the model heard them: lines with a time for every word, or '' when there is hardly anything sung
-function write(all) {
+function write(all, least = 20) {
   const H = all.flatMap((a, i) => {
     const lo = i ? (all[i - 1].to + a.from) / 2 : -1,
       hi = all[i + 1] ? (a.to + all[i + 1].from) / 2 : 1e9;
@@ -412,7 +412,7 @@ function write(all) {
     l.push(last && h.t < last.t ? { w: h.w, t: last.t } : h);
   }
   next();
-  if (lines.reduce((n, x) => n + x.length, 0) < 20) return '';
+  if (lines.reduce((n, x) => n + x.length, 0) < least) return '';
   return lines.map(x => `[${mark(x[0].t)}]` + x.map(w => `<${mark(w.t)}>${w.w.replace(/[.,]$/, '')}`).join(' ')).join('\n');
 }
 module.exports = { clean, write, learn, ahead, words, retime, follow, lay, plain, alike, LATE };
