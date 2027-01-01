@@ -275,6 +275,108 @@ function learn(text, all) {
     .filter(Boolean)
     .join('\n');
 }
+// The same while the song still plays for the first time: the lines heard so far get their times, and from their rhythm the next ones are told ahead.
+// A wrong guess lasts until the model has heard further. heard: up to which second of the song it has listened
+function ahead(text, all, heard, dur = 1e9) {
+  const fresh = [], // the first line of a part
+    lines = [];
+  let gap = false;
+  for (const l of String(text || '').split('\n').map(l => l.trim()))
+    if (!l || /^\[.*\]$/.test(l)) gap = true;
+    else fresh.push(gap && lines.length > 0), lines.push(l), (gap = false);
+  const
+    K = lines.flatMap((l, n) => l.split(/\s+/).map((w, i) => ({ w: plain(w), n, i })).filter(k => k.w)),
+    H = once(all);
+  if (K.length < 8 || H.length < 3 || K.length * H.length > 4e6) return '';
+  // words that are passed over cost something, so that a chorus is not taken for its next time; where it ends in the text is free
+  const worth = w => (w.length > 3 ? 1 : 0.5),
+    SKIP = 0.12,
+    MISS = 0.05,
+    WAIT = 6,
+    W = H.length + 1,
+    D = new Float32Array((K.length + 1) * W);
+  let end = 0;
+  for (let i = 0; i <= K.length; i++)
+    for (let j = 0; j < W; j++) {
+      if (!i && !j) continue;
+      D[i * W + j] = Math.max(i ? D[(i - 1) * W + j] - (j || all[0].from < 8 ? SKIP : 0) : -1e9, j ? D[i * W + j - 1] - MISS : -1e9, i && j && alike(H[j - 1].w, K[i - 1].w) ? D[(i - 1) * W + j - 1] + worth(K[i - 1].w) : -1e9);
+      if (j == W - 1 && D[i * W + j] > D[end * W + j]) end = i;
+    }
+  const got = lines.map(() => []);
+  for (let i = end, j = W - 1; i && j; ) {
+    const v = D[i * W + j];
+    if (alike(H[j - 1].w, K[i - 1].w) && v == Math.fround(D[(i - 1) * W + j - 1] + worth(K[i - 1].w))) got[K[--i].n].unshift({ i: K[i].i, t: H[--j].t });
+    else if (v == Math.fround(D[(i - 1) * W + j] - SKIP)) i--;
+    else j--;
+  }
+  const size = lines.map(l => l.split(/\s+/).length),
+    fit = got.map(together),
+    at = fit.map(f => f && f[0].t - f[0].i * pace(f)),
+    sung = [];
+  at.forEach((t, n) => t != null && (!sung.length || t > at[sung.at(-1)] + 0.3) && sung.push(n));
+  if (sung.length < 2) return '';
+  // how long a line takes until the next one begins
+  const takes = [];
+  for (let k = 1; k < sung.length; k++) {
+    const [a, b] = [sung[k - 1], sung[k]],
+      each = (at[b] - at[a]) / (b - a);
+    if (each > 0.6 && each < 9) for (let n = a; n < b; n++) takes.push({ n, each, sure: b == a + 1 });
+  }
+  if (!takes.length) return '';
+  // lines heard one after the other tell it best, across a hole there may be a pause
+  const close = takes.filter(x => x.sure && !fresh[x.n + 1]),
+    inside = close.length > 1 ? close : takes.filter(x => !fresh[x.n + 1]),
+    usual = middle((inside.length ? inside : takes).slice(-8).map(x => x.each)),
+    between = takes.filter(x => x.sure && fresh[x.n + 1]).map(x => x.each),
+    pause = between.length ? middle(between) : usual,
+    same = new Map(takes.filter(x => x.sure).map(x => [plain(lines[x.n]) + '|' + plain(lines[x.n + 1]), x.each])),
+    step = n => same.get(plain(lines[n]) + '|' + plain(lines[n + 1] || '')) || (fresh[n + 1] ? pause : usual);
+  const last = sung.at(-1),
+    t = lines.map(() => null);
+  for (const n of sung) t[n] = at[n];
+  // lines between two that were heard share the room
+  for (let k = 1; k < sung.length; k++) for (let n = sung[k - 1] + 1; n < sung[k]; n++) t[n] = t[sung[k - 1]] + ((t[sung[k]] - t[sung[k - 1]]) * (n - sung[k - 1])) / (sung[k] - sung[k - 1]);
+  for (let n = last + 1; n < lines.length; n++) {
+    t[n] = t[n - 1] + step(n - 1);
+    // it listened that far and the line was not there yet: a little later then, and after a longer wait nobody knows when
+    if (t[n] < heard - WAIT) {
+      t[n] = null;
+      break;
+    }
+    if (t[n] < heard - 1.5) t[n] = heard - 1.5;
+  }
+  return lines
+    .map((l, n) => {
+      if (t[n] == null || t[n] > dur) return '';
+      const room = (t[n + 1] ?? t[n] + usual) - t[n],
+        f = t[n] === at[n] ? fit[n] : null,
+        each = Math.min(f ? pace(f) : 0.4, (room * 0.95) / size[n]);
+      return `[${mark(Math.max(0, t[n]))}]${l.split(/\s+/).map((w, i) => `<${mark(Math.max(0, t[n] + i * each))}>${w.replace(/[<>[\]]/g, '')} `).join('')}<${mark(Math.max(0, t[n] + size[n] * each))}>`;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+// of two windows that overlap each word is taken once, from the one where it lies further inside
+const once = all =>
+  all
+    .flatMap((a, i) => {
+      const lo = i ? (all[i - 1].to + a.from) / 2 : -1,
+        hi = all[i + 1] ? (a.to + all[i + 1].from) / 2 : 1e9;
+      return a.words.filter(([, t]) => t >= lo && t < hi).map(([w, t]) => ({ w: plain(w), t: t - LATE }));
+    })
+    .filter(h => h.w);
+// a line counts with two words that fit together: nobody takes longer than this from one to the other
+function together(t) {
+  let best = [],
+    run = [];
+  for (const x of t) {
+    const a = run.at(-1);
+    run = a && x.t > a.t && x.t - a.t < 1.5 + 1.2 * (x.i - a.i) ? [...run, x] : [x];
+    if (run.length > best.length) best = run;
+  }
+  return best.length > 1 ? best : null;
+}
+const pace = f => Math.min(0.5, Math.max(0.12, (f.at(-1).t - f[0].t) / (f.at(-1).i - f[0].i)));
 // what some models say about music without words
 const MADE_UP = /^(thank(s| you)( so much)?( for watching)?|you|bye|untertitel.*|subtitles? by.*|sous-titres.*|subtítulos.*|amara\.org.*|copyright.*|(please )?subscribe.*)[.! ]*$/i;
 // the words of a song that are nowhere to be found, as the model heard them: lines with a time for every word, or '' when there is hardly anything sung
@@ -313,4 +415,4 @@ function write(all) {
   if (lines.reduce((n, x) => n + x.length, 0) < 20) return '';
   return lines.map(x => `[${mark(x[0].t)}]` + x.map(w => `<${mark(w.t)}>${w.w.replace(/[.,]$/, '')}`).join(' ')).join('\n');
 }
-module.exports = { clean, write, learn, words, retime, follow, lay, plain, alike, LATE };
+module.exports = { clean, write, learn, ahead, words, retime, follow, lay, plain, alike, LATE };

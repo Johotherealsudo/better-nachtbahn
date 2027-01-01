@@ -465,3 +465,19 @@ test('the third source: asked only when the others have nothing, and only the ri
   await mk(answer(), 200, [{ artistName: 'Mononame', trackName: 'Red Car', duration: 165, syncedLyrics: lrc }])('Red Car', 'Mononame', 165);
   expect(asked).toBe(0);
 });
+test('words without times: the next lines are told ahead while the song plays for the first time', () => {
+  const own = (i: number) => String.fromCharCode(97 + i).repeat(3), // no two lines sound alike
+    line = (i: number) => `n${i} under ${own(i)}ing lights ${own(i)}ow`,
+    text = Array.from({ length: 20 }, (_, i) => (i == 8 ? '\n' : '') + line(i)).join('\n'),
+    start = (i: number) => 10 + i * 4 + (i > 7 ? 9 : 0),
+    sung = (from: number, to: number) => ({ from, to, words: Array.from({ length: 20 }, (_, i) => line(i).split(' ').map((w, k) => [w, start(i) + k * 0.5 + F.LATE])).flat().filter((w: any) => w[1] > from && w[1] < to) }),
+    told = (to: number) => new Map(F.ahead(text, [sung(0, 12), sung(Math.max(0, to - 20), to)], to, 130).split('\n').filter(Boolean).map((l: string) => [+/>n(\d+)/.exec(l)![1], +l.slice(1, 3) * 60 + +l.slice(4, 10)]));
+  const a = told(23);
+  for (const i of [0, 1, 2, 3, 4, 5]) expect(Math.abs((a.get(i) as number) - start(i))).toBeLessThan(0.4);
+  // in a long pause no line is claimed
+  expect(told(50).has(8)).toBe(false);
+  // after it goes on
+  const b = told(62);
+  for (const i of [9, 10, 11]) expect(Math.abs((b.get(i) as number) - start(i))).toBeLessThan(0.4);
+  expect(F.ahead(text, [{ from: 0, to: 20, words: [['something', 3], ['else', 4]] }], 20)).toBe('');
+});

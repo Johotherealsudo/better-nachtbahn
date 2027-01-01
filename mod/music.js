@@ -832,6 +832,7 @@
   }, 700);
   // ---- words the player pastes, for a song that has none or wrong ones ----
   let textFor = '';
+  let draft = null; // what was pasted but not used yet: the page may be drawn again in between
   async function text() {
     const x = await api?.ears('song');
     if (!x || !open || at.path != TEXT) return;
@@ -843,23 +844,28 @@
       ? 'Switch listen along on first (Lyrics models). Then play a song on SoundCloud or in the Spotify app.'
       : !s
         ? 'Play a song on SoundCloud or in the Spotify app first.'
-        : `${s.artist} – ${s.title}\n\nAre the words missing or wrong? Open the song on Genius in your browser, copy its lyrics, paste them here. The speech model finds out when each word is sung: play the song once to the end, then start it again. Your text stays on this PC.`);
+        : `${s.artist} – ${s.title}\n\nAre the words missing or wrong? Open the song on Genius in your browser, copy its lyrics, paste them here. The speech model finds out when each word is sung while it plays, and better the next time. Your text stays on this PC.`);
     listE.replaceChildren(el('h2', '', 'Lyrics text'), say);
     if (!x.on || !s) return;
-    area.value = s.text;
+    area.value = draft?.of == textFor ? draft.text : s.text;
+    const mine = textFor;
+    area.oninput = () => (draft = { of: mine, text: area.value });
     area.spellcheck = false;
     area.setAttribute('aria-label', 'Lyrics of this song');
     area.placeholder = 'Paste the lyrics here';
     const find = btn('', 'Find on Genius', async () => (await api.ears('find')) === false && toast('The browser could not be opened'));
     const use = btn('', 'Use this text', async () => {
       if (!area.value.trim()) return toast('There is no text yet');
-      toast((await api.ears('words', area.value)) ? 'Kept. Start the song from the beginning.' : 'That is too short for a song', 4000);
+      const ok = await api.ears('words', area.value);
+      if (ok) draft = null;
+      toast(ok ? 'Kept. The first lines come in a few seconds.' : 'That is too short for a song', 4000);
     });
     bar.append(find, use);
     if (s.text)
       bar.append(
         btn('', 'Remove my text', async () => {
           await api.ears('words', '');
+          draft = null;
           toast('Removed');
           setTimeout(text, 1500);
         }),

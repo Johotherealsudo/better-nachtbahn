@@ -9,7 +9,7 @@ const { BrowserWindow, session } = require('electron'),
   site = require('./site.cjs'),
   { LEVELS } = require('./ears.cjs'),
   { Readable } = require('stream'),
-  { clean, follow, words, retime, learn, write, LATE } = require('./follow.cjs');
+  { clean, follow, words, retime, learn, ahead, write, LATE } = require('./follow.cjs');
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WINDOW = 12, // seconds the model hears at once
   EVERY = 4000,
@@ -343,7 +343,9 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     const least = level.win || WINDOW,
       place = s.pos + (Date.now() - s.posAt) / 1000, // in the song, now
       since = s.to != null && place > s.to ? place - s.to : 0;
-    if (s.grabs || (s.to != null && since < (level.step || 8) && !(s.dur - place < 7 && since > 3))) return;
+    // words that are told ahead are better the more often it listens, if the model keeps up
+    const quick = s.plain && !row.length && took < 3000 ? 3.5 : 99;
+    if (s.grabs || (s.to != null && since < Math.min(quick, level.step || 8) && !(s.dur - place < 7 && since > 3))) return;
     s.grabs = true;
     try {
       const x = await source(s).listen(Math.min(28, Math.max(least, Math.ceil(since + 3))));
@@ -378,6 +380,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
           keep(s);
           ready(s, s.learned);
         }
+        if (now == s && s.plain && !s.tries && !s.write) live(s);
       }
     } catch (e) {
       row.length = 0;
@@ -385,6 +388,13 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     } finally {
       busy = false;
     }
+  }
+  // the words are known but not when they are sung: from what was heard so far the next lines are told ahead
+  function live(s) {
+    const text = ahead(s.plain, s.all, s.done, s.dur);
+    if (!text) return;
+    Object.assign(s, { text, state: 'there', live: true });
+    say();
   }
   // which of several songs with this name is it?
   function choose(s, x, heard) {

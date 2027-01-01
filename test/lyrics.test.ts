@@ -135,3 +135,17 @@ test('the second source is taken when the first has no words or only lines, neve
   expect(await ask('')('Song', 'Somebody', 100)).toEqual({ none: true });
   expect(await ask('')('Song', 'Name', 200)).toEqual({ none: true });
 }, 20000);
+test('lyrics: better times while a song plays neither repeat a line nor lose one', () => {
+  const song = (b: number[]) => L.pieces(L.parse(b.map((t, i) => `[00:${t.toFixed(2).padStart(5, '0')}]line number ${i} here`).join('\n'))),
+    old = song([10, 14, 18, 22]),
+    at = old.findIndex((x: any) => x.line == 2); // line 1 was just shown
+  // it was told too early: it must not come again
+  let n = song([10, 16, 20, 24]);
+  expect(n[L.goOn(old, at, n, 15, 0.12)].line).toBe(2);
+  // the next one is already being sung: it comes at once
+  n = song([10, 13, 15.5, 20]);
+  expect(n[L.goOn(old, at, n, 16, 0.12)].line).toBe(2);
+  // nothing was shown yet, or everything
+  expect(L.goOn([], 0, n, 12, 0.12)).toBe(n.findIndex((x: any) => x.line == 1));
+  expect(L.goOn(old, old.length, n, 40, 0.12)).toBe(n.length);
+});

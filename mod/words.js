@@ -8,7 +8,7 @@
     there: 'This song has words.',
     remix: 'This is a remix. With "listen along" the words of the original are laid on it.',
     write: 'This song has no words online. The speech model writes them down while it plays to the end, for the next time.',
-    learn: 'The words of this song have no times. With "listen along" they are found while it plays, for the next time.',
+    learn: 'The words of this song have no times. With "listen along" they are found while it plays.',
     none: 'There are no timed words for this song.',
     failed: 'No answer from lrclib.net, it is tried again.',
   };

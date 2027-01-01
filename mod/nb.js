@@ -331,7 +331,7 @@
   // what happens to a song that has no words yet, said once for each song: without it the road is just empty
   const SAY = {
     write: 'No lyrics online for this song. The speech model writes them now: play it once to the end, then start it again. Or paste them (Music, Lyrics text).',
-    learn: 'The lyrics of this song have no times yet. They are found now: play it once to the end, then start it again.',
+    learn: 'The lyrics of this song have no times yet. They are found while it plays: the first lines come after a few seconds, and the next time they fit better.',
     remix: 'The speech model listens to find the right lyrics for this song. That can take up to a minute.',
     small: 'No lyrics online for this song. The models Strong and Max can write them (Music, Lyrics models).',
   };
