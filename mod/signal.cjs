@@ -120,11 +120,12 @@ function meet(code, tell) {
   };
 }
 // connects it to the game's page; ok(e) says whether a message really comes from there
-function install(ipcMain, ok, send, copy) {
+function install(ipcMain, ok, send, copy, port = require('./port.cjs')()) {
   let at = null,
     mine = '';
   const stop = () => {
       at?.close();
+      if (at && mine) port.close();
       at = null;
       mine = '';
     },
@@ -138,6 +139,7 @@ function install(ipcMain, ok, send, copy) {
     if (m.op == 'host') {
       const code = newCode();
       open(code).start();
+      port.look(); // so that the first friend does not wait for the router
       return (mine = code);
     }
     if (m.op == 'join') {
@@ -146,7 +148,11 @@ function install(ipcMain, ok, send, copy) {
       open(code).start({ cid: m.cid, sdp: m.sdp });
       return code;
     }
-    if (m.op == 'answer' && str(m.cid, 40) && str(m.sdp, 20000)) at?.answer(m.cid, m.sdp);
+    if (m.op == 'answer' && str(m.cid, 40) && str(m.sdp, 20000)) {
+      const a = at;
+      // the friend waits for it: a slow router must not hold it up for long
+      return Promise.race([port.open(m.sdp), new Promise(r => setTimeout(r, 6000, m.sdp))]).then(sdp => (a == at && a?.answer(m.cid, sdp), null));
+    }
     if (m.op == 'copy' && mine) {
       copy(mine.slice(0, 4) + '-' + mine.slice(4));
       return true;

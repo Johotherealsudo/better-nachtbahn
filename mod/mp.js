@@ -1608,7 +1608,7 @@
         el(
           'p',
           '',
-          'Give the code to friends only: the PCs connect directly, so players can find out each other’s IP address. To meet, both PCs use public servers. Those see your IP address too, but never the code.',
+          'Give the code to friends only: the PCs connect directly, so players can find out each other’s IP address. To meet, both PCs use public servers. Those see your IP address too, but never the code. While you host, your router is asked to open a port for your friends. It is shut when the ride ends.',
         ),
       );
     } else {

@@ -93,7 +93,7 @@ One of you clicks **Multiplayer**, **Host a ride** and sends the invite code to 
 
 There is no game server. The host's PC runs the ride and the others connect straight to it, in most home networks without any router settings. Some networks, such as mobile data or offices, do not allow that. When the host leaves, the ride ends.
 
-**Privacy:** play with people you trust, because players can find out each other's IP address. To meet, the PCs use two public WebTorrent trackers and the STUN servers of Cloudflare and Google. Those see your IP address. What the PCs tell each other there is encrypted with the invite code, which the servers never get. Nothing is sent while you do not host or join.
+**Privacy:** play with people you trust, because players can find out each other's IP address. To meet, the PCs use two public WebTorrent trackers and the STUN servers of Cloudflare and Google. Those see your IP address. What the PCs tell each other there is encrypted with the invite code, which the servers never get. Nothing is sent while you do not host or join. While you host, the mod asks your router (UPnP) to open a UDP port to your PC for each friend, because some networks cannot connect without it. The ports are shut when the ride ends, and after two hours by the router itself.
 
 ![Ride cam](docs/ridecam.jpg)
 
