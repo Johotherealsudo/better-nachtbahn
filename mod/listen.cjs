@@ -43,6 +43,8 @@ function tongue(text) {
 }
 // net: the internet, dir: where the files lie, ask: lyrics.cjs, sound: runs a line of code in SoundCloud's page, tell: {title, artist, state, text, ear}
 // far: the sound of the Spotify app (hear.cjs)
+// a song left early keeps what was written down after so many seconds
+const EARLY = 30;
 module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() }) => {
   const home = path.join(dir, 'nb-listen'),
     note = path.join(home, 'songs.json'),
@@ -339,7 +341,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
         const [s, x] = row.shift();
         if (!everyWord(s) || s.full) continue;
         // of a song that is over only what will be noted is worth the work
-        if (now != s && !(s.write && s.to > s.dur * 0.5 && !s.hole && s.first < 15)) continue;
+        if (now != s && !(s.write && s.to > Math.min(EARLY, s.dur * 0.5) && !s.hole && s.first < 15)) continue;
         await (awake || open());
         const heard = await hearWords(s, x);
         if (!heard) continue;
@@ -379,7 +381,7 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
   }
   // a song without words online: what was heard so far becomes its text
   function down(s) {
-    if (s.done < s.dur * 0.5 || s.hole || s.first >= 15) return;
+    if (s.done < Math.min(EARLY, s.dur * 0.5) || s.hole || s.first >= 15) return;
     const text = write(s.all.filter(a => a.language == s.language)),
       end = s.done > s.dur - 8;
     if (text) {
@@ -471,7 +473,9 @@ module.exports = ({ net, dir, ask, sound, tell, far = require('./hear.cjs')() })
     // once a second: {title, artist, dur, paused, from: 'sc' or 'sp'}, or null
     song: x => {
       const key = x && x.dur > 0 ? JSON.stringify([x.title, x.artist, Math.round(x.dur)]) : '';
-      if (key != (now?.key || '')) {
+      // the same song from its start again (repeat, or a click on "back"): it begins anew, with what was found the last time
+      const anew = key && now?.key == key && x.pos < 12 && now.pos > x.pos + 8;
+      if (key != (now?.key || '') || anew) {
         last = sentText = '';
         now = key ? { key, title: x.title, artist: x.artist, dur: x.dur, state: 'asking', text: '' } : null;
         if (!now) return tell(null);

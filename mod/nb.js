@@ -328,7 +328,39 @@
   // the words of a song from the mod's desktop side, and what is kept for a song on this PC
   NB.askWords = s => window.nbmod?.lyr?.(s.title, s.artist, s.dur);
   NB.ear = on => window.nbmod?.ear?.(on);
-  window.nbmod?.onWords?.(x => NB.lyr?.swap(x));
+  // what happens to a song that has no words yet, said once for each song: without it the road is just empty
+  const SAY = {
+    write: 'No lyrics online for this song. The speech model writes them now: play it once to the end, then start it again.',
+    learn: 'The lyrics of this song have no times yet. They are found now: play it once to the end, then start it again.',
+    remix: 'The speech model listens to find the right lyrics for this song. That can take up to a minute.',
+    small: 'No lyrics online for this song. The models Strong and Max can write them (Music, Lyrics models).',
+  };
+  let told = '',
+    bar = null,
+    fade = 0;
+  NB.songNote = x => {
+    const say = x && NB.G.nbLyr && NB.G.nbLyr != 'off' && x.ear == 'ready' ? SAY[x.state == 'none' ? 'small' : x.state] : '',
+      k = say && x.title + x.artist + x.state;
+    if (!say || k == told) return;
+    told = k;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'nbnote';
+      bar.style.cssText =
+        'position:fixed;left:50%;top:9vh;transform:translateX(-50%);z-index:99970;max-width:min(620px,80vw);padding:11px 20px;border-radius:8px;' +
+        'background:#05070ad0;color:#dfe6ec;font:17px/1.4 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;text-align:center;pointer-events:none';
+      bar.setAttribute('role', 'status');
+      document.body.append(bar);
+    }
+    bar.textContent = say;
+    bar.hidden = false;
+    clearTimeout(fade);
+    fade = setTimeout(() => (bar.hidden = true), 9000);
+  };
+  window.nbmod?.onWords?.(x => {
+    NB.lyr?.swap(x);
+    NB.songNote(x);
+  });
   NB.keep = {
     get: k => {
       try {

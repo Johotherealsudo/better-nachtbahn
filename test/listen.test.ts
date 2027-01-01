@@ -260,7 +260,7 @@ test('listening: another song with the same name is not taken, its words are wri
 test('listening: the small models write nothing down, and a song heard only in part is not noted', async () => {
   expect((await sing(ready(), { none: true }, 168, 'normal')).said.at(-1).state).toBe('none');
   const dir = ready();
-  await sing(dir, { none: true }, 60);
+  await sing(dir, { none: true }, 20);
   expect(require('fs').existsSync(join(dir, 'nb-listen', 'songs.json'))).toBe(false);
 });
 test('writing down: a model that lost its way, and what it says about music without words, are left out', () => {
@@ -357,4 +357,38 @@ test('the search: an artist written with or without a gap, and words of another 
   expect((await mk([one])('Red Car (Remix)', 'Mononame', 160)).sure).toBeFalsy();
   expect((await mk([{ ...one, artistName: 'Somebody' }])('Red Car', 'Mono Name', 165)).text).toBeUndefined();
   expect((await mk([{ ...one, duration: 120, syncedLyrics: null }])('Red Car', 'Mono Name', 165)).plain).toBe(bare);
+});
+test('listening: the same song started again has the words that were written down, also when it was left early', async () => {
+  for (const end of [168, 60]) {
+    const said: any[] = [],
+      s = { title: 'Again', artist: 'x', dur: 170, paused: false, from: 'sc' };
+    let to = 0;
+    const l = make({
+      net: {},
+      dir: ready(),
+      ask: async () => ({ none: true }),
+      tell: (x: any) => x && said.push(x),
+      sound: async (c: string) => {
+        const n = +(/,(\d+)\*R\)/.exec(c)?.[1] || 0),
+          from = Math.max(0, to - n),
+          name = 'A' + sounds_.size;
+        if (!n) return null;
+        sounds_.set(name, sung.map(x => [x.w, x.t + F.LATE - from]).filter(x => (x[1] as number) > 0 && (x[1] as number) < to - from));
+        return { from, to, loud: 0.2, sound: name };
+      },
+    });
+    l.use('strong');
+    l.on(true);
+    for (to = 8; to <= end; to += 4) {
+      l.song({ ...s, pos: to });
+      await Bun.sleep(1);
+      await l.step();
+    }
+    expect(said.at(-1).text).toBe('');
+    l.song({ ...s, pos: 0.5 });
+    await Bun.sleep(5);
+    expect(said.at(-1).state).toBe('there');
+    expect(F.words(said.at(-1).text).length).toBeGreaterThan(sung.filter(x => x.t < end - 20).length * 0.9);
+    l.close();
+  }
 });
