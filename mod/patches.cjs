@@ -419,13 +419,19 @@ const PATCHES = [
     area: 'menu',
     why: 'More plants in Settings, Graphics',
     find: '{k:`f.gfx`,t:`fold`,n:`Advanced`,',
-    put: 'NB.cam.row(),{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},...NB.lyr.rows(),{k:`f.gfx`,t:`fold`,n:`Advanced`,',
+    put: 'NB.cam.row(),{k:`nbReal`,t:`pick`,n:`Real light`,o:()=>[[`original`,`Original`],[`real`,`Real`],[`extreme`,`Extreme`]],d:e=>(e==`original`?`The light as the game draws it.`:e==`real`?`The sun on road, bike and gloves, long shadows, a road that mirrors sky and trees, and the colours of a real camera.`:`The same, much stronger.`)+` Works with the presets High and Ultra and costs some frames per second.`},{k:`nbGreen`,t:`pick`,n:`Foliage`,o:()=>[[`original`,`Original`],[`more`,`More`],[`dense`,`Dense`],[`jungle`,`Jungle`]],d:e=>({original:`Trees, bushes and grass as the game plants them.`,more:`More trees, bushes and grass beside the road.`,dense:`Thick forest and tall grass. Costs some frames per second.`,jungle:`As much as it can take. For strong graphics cards.`})[e]},{k:`f.gfx`,t:`fold`,n:`Advanced`,',
   },
   {
     area: 'menu',
     why: 'Reset to default on the Graphics page resets Foliage',
     find: 'for(let e of[`look`,`grain`])S[e]=T.graphics[e];',
-    put: 'for(let e of[`look`,`grain`])S[e]=T.graphics[e];S.nbReal=`real`;S.nbCam=`off`;S.nbLyr=`off`;S.nbLyrM=`fold`;S.nbLyrP=`two`;S.nbLyrS=1;S.nbLyrT=0;S.nbLyrE=`off`;S.nbGreen!=`original`&&(S.nbGreen=`original`,this.onChange(`nbGreen`));',
+    put: 'for(let e of[`look`,`grain`])S[e]=T.graphics[e];S.nbReal=`real`;S.nbCam=`off`;S.nbGreen!=`original`&&(S.nbGreen=`original`,this.onChange(`nbGreen`));',
+  },
+  {
+    area: 'menu',
+    why: 'Lyrics on the road in Settings, Audio',
+    find: '{t:`head`,n:`Weather`},',
+    put: '{t:`head`,n:`Lyrics`},...NB.lyr.rows(),{t:`head`,n:`Weather`},',
   },
   {
     area: 'menu',
@@ -443,7 +449,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Reset to default resets it',
     find: 'Object.assign(this.sound.vol,this.sound.first),',
-    put: 'S.nbVol=1,Object.assign(this.sound.vol,this.sound.first),',
+    put: 'S.nbVol=1,S.nbLyr=`off`,S.nbLyrM=`fold`,S.nbLyrP=`two`,S.nbLyrS=1,S.nbLyrT=0,S.nbLyrE=`off`,Object.assign(this.sound.vol,this.sound.first),',
   },
   {
     area: 'menu',
