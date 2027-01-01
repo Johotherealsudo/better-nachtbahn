@@ -41,7 +41,7 @@ A normal start shows the big mod. Start modded shows your ZIP mods, so also Lite
 
 ### Do I need to buy the game?
 
-Yes, you need your own copy of NACHTBAHN 1.7.1. Both mods are free.
+Yes, you need your own copy of NACHTBAHN 1.8.0. Both mods are free.
 
 ### Do my scores count?
 
@@ -87,7 +87,7 @@ You are in the old command prompt. Open **PowerShell** and paste the line there.
 
 ### "This version of NACHTBAHN is not supported"
 
-Update the game to 1.7.1 first, then install the mod again.
+Update the game to 1.8.0 first, then install the mod again.
 
 ### The mod is gone after a game update
 

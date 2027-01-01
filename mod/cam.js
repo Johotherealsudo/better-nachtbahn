@@ -59,7 +59,7 @@ if(nbC[18]>.5){
     row: () => ({
       k: 'nbCam',
       t: 'pick',
-      n: 'Camera',
+      n: 'Camera look',
       o: () => [['off', 'Off'], ...Object.entries(C).map(([k, [n]]) => [k, n])],
       d: k => (C[k] ? C[k][1] : 'What the ride looks as if it was filmed with. Off is the clear picture of the game.'),
     }),

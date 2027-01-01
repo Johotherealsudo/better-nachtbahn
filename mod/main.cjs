@@ -340,7 +340,7 @@ const GAME = path.join(process.resourcesPath, 'game.asar'),
 // The files are asked from the game itself. The ZIP version may show newer ones than those it was unpacked with: a signed data file in AppData brings
 // them. So the mod changes what is really shown, and never mixes two versions.
 async function change(answer) {
-  const { PATCHES, INDEX, patch } = require('./patches.cjs');
+  const { PATCHES, CHOICE, INDEX, patch } = require('./patches.cjs');
   const read = async f => {
     const r = await answer(new Request('app://game/' + f));
     if (!r.ok) throw new Error('unknown game files');
@@ -348,11 +348,18 @@ async function change(answer) {
   };
   const index = await read('index.html'),
     scripts = [...new Set(index.match(/assets\/[\w-]+\.js/g))];
-  const names = [...new Set((await Promise.all(scripts.map(read))).concat(index).flatMap(s => s.match(/(?<![\w-])main-[\w-]+\.js/g) || []))];
+  const texts = (await Promise.all(scripts.map(read))).concat(index),
+    named = (kind, l) => [...new Set(l.flatMap(s => s.match(new RegExp(`(?<![\\w-])${kind}-[\\w-]+\\.js`, 'g')) || []))];
+  const names = named('main', texts);
   if (names.length != 1) throw new Error('unknown game files');
   const main = 'assets/' + names[0],
+    code = await read(main),
+    small = named('choice', [code.slice(0, 4000)]);
+  if (small.length != 1) throw new Error('unknown game files');
+  const choice = 'assets/' + small[0],
     out = [
-      ['/' + main, patch(await read(main), PATCHES)],
+      ['/' + main, patch(code, PATCHES)],
+      ['/' + choice, patch(await read(choice), CHOICE)],
       ['/index.html', patch(index, INDEX)],
     ];
   for (const [f, text] of out) served.set(f, text);

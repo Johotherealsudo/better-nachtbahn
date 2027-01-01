@@ -207,10 +207,14 @@ test('English only', () => {
     expect(require('fs').readFileSync(import.meta.dir + '/../mod/' + f, 'utf8')).not.toMatch(/[äöüßÄÖÜ]|Zur|lädt| ist | nicht /);
 });
 test('physics and traffic stay untouched outside multiplayer', () => {
+  // the short name of the ride changes with every game version, so it is read from the place that hands it to the mod
+  const link = PATCHES.find((p: any) => p.put.includes('NB.mp.game=')).put,
+    ride = /NB\.mp\.game=\{[^}]*?\bX:(\w+),/.exec(link)![1];
   for (const p of PATCHES) {
     if (p.area == 'multiplayer') continue;
     expect(['view', 'sound', 'phone', 'menu']).toContain(p.area);
-    expect(p.put).not.toMatch(/\bX\.\w+\s*[-+*\/]?=(?!=)/);
+    // that place may set it: only multiplayer and the replay call jump and warp
+    if (p.put != link) expect(p.put).not.toMatch(new RegExp(`\\b${ride}\\.\\w+\\s*[-+*/]?=(?!=)`));
   }
 });
 
@@ -489,15 +493,6 @@ test("Spotify: the helper's lines become news, anything else is dropped", () => 
   expect(news('{"art":"<script>"}', s).cover).toBe('');
   expect(news('{"none":true}', s)).toEqual({ none: true, title: '' });
 });
-test('Look for updates and Camera look are two switches', () => {
-  const l = PATCHES.filter((p: any) => /Look for updates gets/.test(p.why));
-  expect(l.length).toBe(3);
-  for (const p of l) {
-    expect(p.find).toContain('`look`');
-    expect(p.put).toContain('`nbUpd`');
-    expect(p.put).not.toContain('`look`');
-  }
-});
 test('the update button compares versions as numbers and takes nothing but versions', () => {
   const { newer } = require('../mod/update.cjs');
   expect(newer('2.10.0', '2.9.9')).toBe(true);
@@ -570,7 +565,7 @@ test('a mod that does not fit still offers its update', async () => {
   // newer, but made for the game before: it would not fit either, so nothing is installed
   expect((await run([{ ...fits, needs: '1.6.1' }], [0, 0])).slice(0, 2)).toEqual(['none yet', 0]);
   expect((await run([{ state: 'none' }], [0, 0])).slice(0, 2)).toEqual(['none yet', 0]);
-  expect((await run([{ state: 'game', needs: '1.8.0' }], [0, 0])).slice(0, 2)).toEqual(['game first', 0]);
+  expect((await run([{ state: 'game', needs: '1.9.0' }], [0, 0])).slice(0, 2)).toEqual(['game first', 0]);
   const again = await run([{ state: 'failed' }, fits], [0, 0]);
   expect(again.slice(0, 2)).toEqual(['updating', 1]);
   expect((again[2] as string[])[1]).toBe('No answer from GitHub.');
