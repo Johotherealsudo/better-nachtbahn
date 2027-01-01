@@ -350,6 +350,11 @@ test('the search: an artist written with or without a gap, and words of another 
     two = { ...one, artistName: 'Mono Name' };
   expect((await mk([one])('Red Car', 'Mono Name', 165)).text).toBe(lrc);
   expect((await mk([two])('Red Car', 'Mononame', 165)).text).toBe(lrc);
+  // some seconds shorter on Spotify: shown at once. Much shorter, or a remix, is not
+  const cut = await mk([one])('Red Car', 'Mononame', 160);
+  expect([cut.base, cut.rate, cut.sure]).toEqual([lrc, 1, true]);
+  expect((await mk([one])('Red Car', 'Mononame', 100)).sure).toBeFalsy();
+  expect((await mk([one])('Red Car (Remix)', 'Mononame', 160)).sure).toBeFalsy();
   expect((await mk([{ ...one, artistName: 'Somebody' }])('Red Car', 'Mono Name', 165)).text).toBeUndefined();
   expect((await mk([{ ...one, duration: 120, syncedLyrics: null }])('Red Car', 'Mono Name', 165)).plain).toBe(bare);
 });

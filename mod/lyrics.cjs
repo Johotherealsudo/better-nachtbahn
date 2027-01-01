@@ -134,7 +134,7 @@ function best(list, title, dur, who, any = false) {
   if (!any || !first) return first?.text || '';
   // the length of the original is the one most of those with the same times have
   const long = fit.filter(f => f == first || same(first.at, f.at)).map(f => +f.x.duration || 0).filter(Boolean).sort((x, y) => x - y);
-  return { text: first.text, dur: long[long.length >> 1] || 0 };
+  return { text: first.text, dur: long[long.length >> 1] || 0, name: first.name };
 }
 // The words without times. Another length does no harm: the model hears where each word is sung, and a wrong text is noticed there
 function bare(list, title, dur, who) {
@@ -184,7 +184,9 @@ module.exports = (net, dir) => {
   // the song a remix was made from: {base} its text with its own times. rate: seconds of this song for one of the original, sure: the whole song, only faster or slower
   const older = async (title, artist, dur) => {
     const o = origin(title),
-      speed = long => {
+      speed = (long, name) => {
+        // the song itself, only some seconds longer or shorter than the entry (a cut end, another album): shown at once, and moved when it is heard elsewhere
+        if (!o.kind && name == plain(o.name) && Math.abs(dur - long) <= Math.max(12, dur * 0.1)) return { rate: 1, sure: true };
         const r = dur / long,
           sure = (o.kind == 'fast' && r > 0.6 && r < 0.97) || (o.kind == 'slow' && r > 1.03 && r < 1.7);
         return { rate: sure ? r : 1, sure };
@@ -192,7 +194,7 @@ module.exports = (net, dir) => {
     for (const [by, name] of asks(o.name, artist)) {
       const f = best(await get({ q: `${by} ${name}`.trim() }), name, dur, [by, artist], true);
       if (!f || !f.dur) continue;
-      return { base: f.text, ...speed(f.dur) };
+      return { base: f.text, ...speed(f.dur, f.name) };
     }
     // The uploader is not the artist and nobody names one: songs of exactly this name by others. Which one it is can only be heard (listen.cjs)
     const name = asks(o.name, '').at(-1)?.[1] || '',
