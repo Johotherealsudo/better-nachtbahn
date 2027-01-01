@@ -677,6 +677,23 @@ test('friends: a player of the normal game is told where to go', () => {
   expect(x.said[0]).toContain('Start modded');
   expect(host.riders.length).toBe(0);
 });
+test('friends: a wheelie travels beside the six numbers that older versions take', () => {
+  const { host, join } = ride(),
+    b = join('Ben'),
+    c = join('Cem'),
+    sent: any[] = [],
+    fast = b.b.fast;
+  b.b.fast = (x: any) => (sent.push(x), fast(x));
+  host.me = [100, 2, 30, 0, 0, 1];
+  b.g.me = [120, 5, 31, 0, 0.1, 1, 0.5];
+  b.g.send();
+  host.send();
+  expect(sent[0].m.length).toBe(6);
+  expect(host.news()[0][2]).toEqual([120, 5, 31, 0, 0.1, 1, 0.5]);
+  expect(c.g.news().map((r: any) => r[2]?.[6])).toEqual([undefined, 0.5]);
+  host.hear(b.a, { m: [1, 0, 9, 0, 0, 1], w: 99 }, true);
+  expect(host.news()[0][2].length).toBe(6);
+});
 test('friends: nonsense never gets through', () => {
   for (const x of [null, [], [1, 2, 3], [NaN, 0, 0, 0, 0, 1], ['1', 0, 0, 0, 0, 1], [1, 0, 900, 0, 0, 1], [1, 0, 9, 0, 0, 1, 7], { length: 6 }]) expect(place(x)).toBe(null);
   expect(list('x')).toEqual([]);

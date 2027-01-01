@@ -9,11 +9,14 @@
       .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '')
       .trim()
       .slice(0, 16) || 'Rider';
-  // way, side, speed, speed to the side, lean, flags (1 rides, 2 brakes)
+  // way, side, speed, speed to the side, lean, flags (1 rides, 2 brakes), and in a wheelie its angle
   const place = x =>
-    Array.isArray(x) && x.length == 6 && num(x[0], -100, 1e8) && num(x[1], -60, 60) && num(x[2], 0, 400) && num(x[3], -60, 60) && num(x[4], -2, 2) && num(x[5], 0, 3)
+    Array.isArray(x) && (x.length == 6 || (x.length == 7 && num(x[6], 0, 1.6))) && num(x[0], -100, 1e8) && num(x[1], -60, 60) && num(x[2], 0, 400) && num(x[3], -60, 60) && num(x[4], -2, 2) && num(x[5], 0, 3)
       ? x.map(n => Math.round(n * 1000) / 1000)
       : null;
+  // versions before 4.10.1 take exactly six numbers, so the angle travels beside them
+  const six = x => x.slice(0, 6),
+    whole = (x, w) => (Array.isArray(x) && x.length == 6 && num(w, 0, 1.6) && w ? place([...x, w]) : place(x));
   // what goes into the game: at most three friends, made anew from checked values
   const list = l =>
     (Array.isArray(l) ? l : [])
@@ -44,7 +47,7 @@
         if (this.in && Array.isArray(m.r))
           for (const x of m.r.slice(0, MAX - 1)) {
             const r = Array.isArray(x) && this.riders.find(r => r.id === x[0]),
-              at = r && place(x[1]);
+              at = r && whole(x[1], x[3]);
             if (at && num(x[2], 0, 60000)) Object.assign(r, { x: at, at: this.now() - x[2] - p.rtt / 2 });
           }
       } else if (m.t == 'in' && !this.in && [2, 3, 4].includes(m.id)) {
@@ -80,7 +83,7 @@
         return this.tell('joined');
       }
       if (quick) {
-        const at = place(m.m),
+        const at = whole(m.m, m.w),
           r = at && this.riders.find(r => r.id == p.id);
         if (r) Object.assign(r, { x: at, at: this.now() - p.rtt / 2 });
       } else if (m.t == 'bye') p.close();
@@ -96,12 +99,12 @@
     send() {
       if (!this.in) return;
       const t = this.now();
-      if (!this.host) return this.me && this.link.fast({ m: this.me });
+      if (!this.host) return this.me && this.link.fast({ m: six(this.me), w: this.me[6] });
       for (const p of this.peers)
         p.fast({
           r: [
-            ...(this.me ? [[1, this.me, 0]] : []),
-            ...this.riders.filter(r => r.id != p.id && r.x && t - r.at < 5000).map(r => [r.id, r.x, Math.max(0, Math.round(t - r.at))]),
+            ...(this.me ? [[1, six(this.me), 0, this.me[6]]] : []),
+            ...this.riders.filter(r => r.id != p.id && r.x && t - r.at < 5000).map(r => [r.id, six(r.x), Math.max(0, Math.round(t - r.at)), r.x[6]]),
           ],
         });
     }

@@ -12,6 +12,7 @@ if (process.isMainFrame && location.href.startsWith('app://game/modded.html'))
     },
     onFriends: f => i.on('nbp:friends', (_, l) => f(l)),
     me: x => i.send('nbp:me', x),
+    wheelies: true, // the place may have a seventh number
     // opens the window for music, friends and lyrics, the same as F8; it cannot close it or choose anything in it
     open: k => i.send('nbp:open', String(k || '')),
     press: n => i.send('nbp:press', ['next', 'prev', 'play'].includes(n) ? n : ''),
