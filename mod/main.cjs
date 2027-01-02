@@ -366,7 +366,7 @@ async function change(answer) {
     ];
   for (const [f, text] of out) served.set(f, text);
   served.set('/', served.get('/index.html'));
-  for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'tablet.js', 'browser.js', 'music.js', 'sky.js', 'wear.js', 'figure.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'gothic.js', 'lyrics.js', 'mp.js'])
+  for (const f of ['nb.js', 'hokkaido.js', 'ride.js', 'cam.js', 'phone.js', 'tablet.js', 'browser.js', 'music.js', 'sky.js', 'wear.js', 'figure.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'gothic.js', 'lyrics.js', 'mp.js'])
     served.set('/' + f, fs.readFileSync(path.join(__dirname, f), 'utf8'));
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }
@@ -410,6 +410,10 @@ protocol.handle = (scheme, answer) =>
               ? new Response(p.b, { headers: { 'content-type': p.type, 'cache-control': 'private, max-age=86400' } })
               : new Response(null, { status: 404 });
           }
+          if (u.host == 'game' && /^\/hokkaido(-card)?\.jpg$|^\/hokkaido\.json$/.test(u.pathname))
+            return new Response(fs.readFileSync(path.join(__dirname, u.pathname.slice(1))), {
+              headers: { 'content-type': /json$/.test(u.pathname) ? 'application/json' : 'image/jpeg' },
+            });
           const text = u.host == 'game' && served.get(u.pathname);
           if (!text) return answer(q);
           const base = await answer(new Request('app://game/index.html')),

@@ -617,7 +617,7 @@ const PATCHES = [
     area: 'multiplayer',
     why: 'the other riders and their names, every picture',
     find: 'vN.draw(e,C,w.s)}',
-    put: 'vN.draw(e,C,w.s),NB.mp.frame(C,w,fj,!!t),t||NB.replay.frame(w),nbR.forEach((e,n)=>e.draw(t?null:NB.mp.show(n),C,w))}',
+    put: 'vN.draw(e,C,w.s),NB.mp.frame(C,w,fj,!!t),t||(NB.replay.frame(w),NB.hok.frame(C)),nbR.forEach((e,n)=>e.draw(t?null:NB.mp.show(n),C,w))}',
   },
   {
     area: 'multiplayer',
@@ -648,6 +648,30 @@ const PATCHES = [
     why: 'wait at the line of a race, and slipstream',
     find: 'X.touch=null;let i={s:X.s,u:X.u},a=FA(',
     put: 'if(!n&&!t){if(NB.mp.follow(X,e)){Q.fade=Math.min(1,Q.fade+e/.45),v3(X,e),DN.step(X,EN,e,J(X.s)),fN.step(e,X);return}if(NB.mp.hold()){X.v=0,v3(X,e),AC(X,e,mN()),DN.step(X,EN,e,J(X.s)),fN.step(e,X);return}X.v+=NB.mp.push(X,e)}X.touch=null;let i={s:X.s,u:X.u},a=FA(',
+  },
+  {
+    area: 'view',
+    why: 'Hokkaido: the snow the game has in its shaders, switched off everywhere else',
+    find: ',k0=n1+`',
+    put: ',k0=NB.hok.GLSL+n1+`',
+  },
+  {
+    area: 'view',
+    why: 'Hokkaido: the values of that snow',
+    find: 'O0={rot:.605,sun:[.309,-.951]}',
+    put: 'O0=(Object.assign(R1,NB.hok.U),{rot:.605,sun:[.309,-.951]})',
+  },
+  {
+    area: 'menu',
+    why: 'Hokkaido in Free Ride: its road in place of the Island',
+    find: 'xA=()=>bA||=Object.assign(Dy(p3(`island`)),{free:!0})',
+    put: 'xA=()=>NB.hok.isle(()=>bA||=Object.assign(Dy(p3(`island`)),{free:!0}))',
+  },
+  {
+    area: 'view',
+    why: 'Hokkaido: what its land is built with',
+    find: 'lP=new L7({scene:dj,',
+    put: 'nbHok=NB.hok.start({scene:dj,S:X,course:E2,build:Dy,place:e4,at:z2,width:J,groundY:(e,t)=>o2(E2(),e,t),Geometry:to,Attribute:Ta,Mesh:Io,Points:sc,Shader:nu,light:L8,haze:I8,keep:R_,load:e=>new td().loadAsync(e)}),lP=new L7({scene:dj,',
   },
 ];
 // the file that holds the first values of the settings
@@ -680,7 +704,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/tablet.js"></script><script src="/browser.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/hokkaido.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/tablet.js"></script><script src="/browser.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, CHOICE, INDEX, patch };

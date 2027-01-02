@@ -542,7 +542,10 @@ test('a new sky makes the light on cars again, and nothing keeps the pink of the
 test('every file of the mod is readable text', () => {
   const fs = require('fs'),
     dir = import.meta.dir + '/../mod/';
-  for (const f of fs.readdirSync(dir).filter((f: string) => !f.startsWith('.'))) {
+  // the only pictures: the snow of Hokkaido and its card in the menu
+  const PICTURES = ['hokkaido.jpg', 'hokkaido-card.jpg'];
+  for (const f of PICTURES) expect([...fs.readFileSync(dir + f).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  for (const f of fs.readdirSync(dir).filter((f: string) => !f.startsWith('.') && !PICTURES.includes(f))) {
     expect(f).toMatch(/\.(js|cjs|json|ps1|txt|html)$/);
     const bytes = fs.readFileSync(dir + f);
     expect([f, bytes.includes(0)]).toEqual([f, false]);

@@ -1,0 +1,7 @@
+The land beside the road is made from this 3D scan:
+
+"Hokkaido snowfield, mountain road and forest" by Metazeon
+https://sketchfab.com/3d-models/hokkaido-snowfield-mountain-road-and-forest-f0052c62e2b24622a5175ffa648aae89
+Licence: CC Attribution 4.0, http://creativecommons.org/licenses/by/4.0/
+
+Changes: the land was straightened along its road, cut, made even and lighter and turned into a picture and a table of heights.
