@@ -59,8 +59,10 @@ ipcMain.on('nb:vol', (e, k) => {
   if (isGame(e) && k >= 0 && k <= 1) {
     vol = k;
     loud();
+    browse.vol(k);
   }
 });
+const browse = require('./browse.cjs').install({ BrowserWindow, session, ipcMain, isGame, loud: LOUD });
 function open() {
   const ses = web.session();
   const v = (view = new WebContentsView({
@@ -364,7 +366,7 @@ async function change(answer) {
     ];
   for (const [f, text] of out) served.set(f, text);
   served.set('/', served.get('/index.html'));
-  for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'music.js', 'sky.js', 'wear.js', 'figure.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'gothic.js', 'lyrics.js', 'mp.js'])
+  for (const f of ['nb.js', 'ride.js', 'cam.js', 'phone.js', 'browser.js', 'music.js', 'sky.js', 'wear.js', 'figure.js', 'green.js', 'real.js', 'presets.js', 'replay.js', 'gothic.js', 'lyrics.js', 'mp.js'])
     served.set('/' + f, fs.readFileSync(path.join(__dirname, f), 'utf8'));
   served.set('/nb.js', served.get('/nb.js') + `;NB.version=${JSON.stringify(require('./package.json').version)};`);
 }

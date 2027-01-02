@@ -51,6 +51,7 @@ One click: Start menu, **Uninstall Better Nachtbahn**. It is also in the Windows
 - **Music** in the main and pause menu, or F8 while riding, opens the mod's own SoundCloud page: search with filters, Discover, Charts, your feed, likes, playlists, albums, stations, follows and history, with mouse, keyboard or controller. Songs have their own page with comments and related songs, artists have theirs with all their music. Like, repost, follow, Next up, stations and copying a link work right there; adding to a playlist and writing a comment open SoundCloud's own page. Songs play only when you are signed in; you sign in on SoundCloud's own page.
 - **Spotify** (Music, Spotify): your own Spotify app plays on this PC, the phone shows its cover, title and artist, and the song buttons work. You pick songs in the Spotify app or on your real phone, with this PC as the device. Search, playlists, likes and the volume stay in Spotify. The mod needs no Spotify login.
 - **The phone** shows the song while you ride, in the look you choose under Music, Phone display: cover, full cover, a turning record, big text, map and song, or only the map. Nine colours, one of them taken from the cover, and four backgrounds. Without a song it shows the map.
+- **Browser on the phone** (F8, Browser): open YouTube or any other web page, and it runs on the phone at your handlebar while you ride, with sound. **F9** switches between the page and the map. Ads stay as the page shows them, signing in to Google may be refused, and films with copy protection do not play.
 - **Song buttons**: next, previous and pause on the controller (RB, LB and Y at first) and on the keyboard (N, B and V). Change them in Settings, Controls. With the manual gearbox RB and LB change gear and the cross skips songs.
 - **Volume**: SoundCloud follows Master volume and Mute, and has its own slider in Settings, Audio.
 - **Ad blocker** for the SoundCloud page.
@@ -122,6 +123,8 @@ SoundCloud's website runs in its own sandbox, unseen behind the music page. The 
 The game's window for mods has no internet, and the mod leaves every lock of it as it is. The music there runs in a second program beside it, see [beside.cjs](mod/beside.cjs). The two talk over a pipe on your PC. A mod can read title, artist, time and cover of the song and press next, previous and pause, nothing else, see [door.cjs](mod/door.cjs) and [song.cjs](mod/song.cjs).
 
 On the first visit the mod answers SoundCloud's cookie question with Reject all, because nothing plays before it is answered.
+
+The browser on the phone is a window of its own without any door to the game or your PC: no downloads, no camera, no microphone. Its cookies are kept apart from SoundCloud's, and one button deletes them. See [browse.cjs](mod/browse.cjs).
 
 The ad blocker is a few lines of code, see [ads.cjs](mod/ads.cjs), and a list of addresses, see [ads.txt](mod/ads.txt). Every file of the mod is readable text, nothing is compiled.
 

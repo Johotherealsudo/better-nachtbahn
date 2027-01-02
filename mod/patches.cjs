@@ -620,7 +620,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/browser.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, CHOICE, INDEX, patch };

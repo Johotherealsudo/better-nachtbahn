@@ -192,6 +192,8 @@ test('English only', () => {
   for (const f of [
     'nb.js',
     'phone.js',
+    'browser.js',
+    'browse.cjs',
     'music.js',
     'site.cjs',
     'main.cjs',

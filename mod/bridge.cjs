@@ -12,6 +12,15 @@ if (location.href.startsWith('app://game/'))
       i.on('nb:words', (_, x) => f(x));
     },
     vol: k => i.send('nb:vol', +k),
+    web: m => i.invoke('nb:web', m),
+    webIn: m => i.send('nb:web-in', m),
+    webGot: () => i.send('nb:web-got'),
+    onWeb: f => {
+      i.on('nb:web', (_, x) => f(x));
+    },
+    onWebPic: f => {
+      i.on('nb:web-pic', (_, b, w, h) => f(b, w, h));
+    },
     mp: m => i.invoke('nb:mp', m),
     onMp: f => {
       i.on('nb:mp', (_, x) => f(x));

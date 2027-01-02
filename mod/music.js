@@ -61,6 +61,7 @@
     EARS = 'ears',
     TEXT = 'text',
     SPOT = 'spotify',
+    WEB = 'browser',
     QUEUE = 'queue',
     TABS = [
       ['Discover', '/discover'],
@@ -138,6 +139,10 @@
   #nb .solid:hover{background:#e0452f}
   #nb .plain{padding:11px 18px;border-radius:6px;background:#1b222a}
   #nb .plain:hover{background:#2a343f}
+  #nb .plain:disabled{opacity:.4;cursor:default}
+  #nb .webrow{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+  #nb .webtitle{margin:0 0 10px;color:#a9b6c1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nbweb{display:block;width:100%;aspect-ratio:1024/462;border-radius:10px;background:#000;margin:0 0 14px}
   #nb .kinds{display:flex;gap:8px;padding:0 34px 10px}
   #nb .kinds button{padding:7px 16px;border-radius:20px;background:#171d24;font-size:16px}
   #nb .kinds button:hover{background:#2a343f}
@@ -316,6 +321,10 @@
   NB.musicShow = show;
   NB.musicOpen = () => open;
   NB.open = () => show(true);
+  NB.webOpen = () => {
+    show(true);
+    if (at.path != WEB) nav.querySelector(`[data-p="${WEB}"]`).click();
+  };
   NB.close = () => {
     rode = false;
     show(false);
@@ -358,7 +367,7 @@
     asked = performance.now();
     shut();
     if (at.path != QUEUE) api?.sc({ do: 'queueOff' });
-    if (at.path != LOOK && at.path != EARS && at.path != TEXT && at.path != SPOT && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
+    if (at.path != LOOK && at.path != EARS && at.path != TEXT && at.path != SPOT && at.path != WEB && at.path != QUEUE && !closed()) api?.sc({ do: 'go', path: at.path });
     draw();
   }
   function go(next, keep = true) {
@@ -632,14 +641,16 @@
     chips();
     findE.form.hidden = path == LOOK || path == EARS || path == TEXT;
     findE.back.hidden = !trail.length;
-    nav.querySelector('.in').hidden = user !== false || path == SPOT;
+    nav.querySelector('.in').hidden = user !== false || path == SPOT || path == WEB;
     if (document.activeElement !== findE.input || !findE.input.value)
-      findE.input.placeholder = path == SPOT ? 'Search in the Spotify app' : 'Search SoundCloud';
+      findE.input.placeholder = path == SPOT ? 'Search in the Spotify app' : path == WEB ? 'Search YouTube, or type an address' : 'Search SoundCloud';
+    findE.input.maxLength = path == WEB ? 2000 : 80;
     findE.input.setAttribute('aria-label', findE.input.placeholder);
     if (path == LOOK) return phone();
     if (path == EARS) return ears();
     if (path == TEXT) return text();
     looks = [];
+    if (path == WEB) return NB.web.page(listE, el, btn);
     if (path == SPOT) return spotify();
     const say = (text, ...l) => {
         const n = el('div', 'note', text);
@@ -753,7 +764,7 @@
   // asks for the list while the page is open; only a changed one comes back
   let asking = false;
   async function tick() {
-    if (!open || web || asking || !api || at.path == LOOK || at.path == EARS || at.path == TEXT || at.path == SPOT || closed() || failed) return;
+    if (!open || web || asking || !api || at.path == LOOK || at.path == EARS || at.path == TEXT || at.path == SPOT || at.path == WEB || closed() || failed) return;
     const want = at;
     asking = true;
     try {
@@ -1123,6 +1134,7 @@
     move(n == 14 ? -1 : n == 15 ? 1 : 0, n == 12 ? -1 : n == 13 ? 1 : 0);
   }
   NB.musicKey = e => {
+    if (!web && NB.web.key(e)) return;
     if (e.code == 'Escape') {
       e.preventDefault();
       if (!e.repeat) web ? site(false) : shut() || show(false);
@@ -1154,7 +1166,7 @@
     root.setAttribute('aria-label', 'Music');
     nav = el('nav');
     nav.append(el('b', '', 'Music'));
-    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Phone display', LOOK], ['Lyrics models', EARS], ['Lyrics text', TEXT]]) {
+    for (const [n, path] of [...TABS, ['Spotify', SPOT], ['Browser', WEB], ['Phone display', LOOK], ['Lyrics models', EARS], ['Lyrics text', TEXT]]) {
       const b = btn('', n, () => {
         trail = [];
         go({ path }, false);
@@ -1187,7 +1199,8 @@
     findE.form.onsubmit = e => {
       e.preventDefault();
       const w = input.value.trim();
-      if (at.path == SPOT) openApp(w);
+      if (at.path == WEB) w && NB.web.go(w);
+      else if (at.path == SPOT) openApp(w);
       else if (w) search(w, at.kind);
     };
     kindsE = el('div', 'kinds');

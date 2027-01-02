@@ -363,12 +363,21 @@
     const strip = NB.mp?.strip || [],
       s = NB.now,
       look = NB.look(),
-      song = !!s && look.layout != 'off';
+      web = !!NB.web?.shown(),
+      song = !web && !!s && look.layout != 'off';
     NB.on = !!s;
-    NB.shown = song || strip.length > 0;
+    NB.shown = web || song || strip.length > 0;
     NB.rev++;
     NB.dirty = true;
     out.clearRect(0, 0, W, H);
+    if (web) {
+      // whole, above the line of the other riders
+      const h = strip.length ? H - STRIP : H,
+        w = (W * h) / H;
+      out.fillStyle = '#000';
+      out.fillRect(0, 0, W, H);
+      out.drawImage(NB.web.canvas, (W - w) / 2, 0, w, h);
+    }
     if (song) NB.drawSong(out, s, look, strip.length ? H - STRIP : H, NB.turn);
     if (strip.length) friends(strip);
   };
