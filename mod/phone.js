@@ -33,6 +33,15 @@
     back: has(NB.BACK, NB.G.nbPhBack) ? NB.G.nbPhBack : 'blur',
     time: NB.G.nbPhTime !== false,
   });
+  // the layout Lyrics has a few choices of its own
+  NB.LYRICS = {
+    nbPhLyH: ['In colour', { word: 'The word being sung', sung: 'All sung words', line: 'The whole line', none: 'Nothing' }],
+    nbPhLyF: ['Font', { phone: 'Phone', plain: 'Plain', heavy: 'Heavy', gothic: 'Gothic', book: 'Book', typed: 'Typewriter', hand: 'Handwriting' }],
+    nbPhLyS: ['Text size', { small: 'Small', normal: 'Normal', large: 'Large' }],
+    nbPhLyA: ['Text stands', { left: 'Left', middle: 'In the middle' }],
+    nbPhLyN: ['Other lines', { show: 'Show', hide: 'Hide' }],
+  };
+  NB.lyLook = () => Object.fromEntries(Object.entries(NB.LYRICS).map(([k, [, o]]) => [k.at(-1), has(o, NB.G[k]) ? NB.G[k] : k == 'nbPhLyS' ? 'normal' : Object.keys(o)[0]]));
   NB.time = s => {
     s = Math.max(0, Math.floor(s || 0));
     const h = Math.floor(s / 3600),
@@ -236,7 +245,20 @@
       tight = h < 462,
       tall = h > 500,
       w = W - 96,
-      foot = h - (timed ? 30 : 16);
+      foot = h - (timed ? 30 : 16),
+      { H: lit, F: face, S: size, A: side, N: others } = NB.lyLook(),
+      mid = side == 'middle',
+      much = { small: 0.74, normal: 1, large: 1.25 }[size],
+      own = NB.lyr?.FONT?.[face],
+      // the Gothic font comes a moment later the first time; until then the phone's own stands in
+      type = own && (face != 'gothic' || NB.lyr.gothic())
+        ? (px, weight) => (g.font = `${own.weight || '400 '}${px}px ${own.font}`)
+        : (px, weight) => font(g, px, weight),
+      line = (text, y) => {
+        g.textAlign = mid ? 'center' : 'left';
+        g.fillText(text, mid ? W / 2 : 48, y);
+        g.textAlign = 'left';
+      };
     if (timed) {
       g.fillStyle = ink + '40';
       g.fillRect(0, h - 12, W, 12);
@@ -254,12 +276,12 @@
     if (!tight) {
       font(g, 40, 600);
       g.fillStyle = ink + 'd0';
-      g.fillText(lines(g, s.title + '  ·  ' + s.artist, w, 1)[0] || '', 48, 58);
+      line(lines(g, s.title + '  ·  ' + s.artist, w, 1)[0] || '', 58);
       y = 84;
     }
     // the words of one line in rows of width w
     const rows = (l, px) => {
-      font(g, px, 800);
+      type(px, 800);
       const gap = g.measureText(' ').width,
         out = [[]];
       let x = 0;
@@ -277,32 +299,37 @@
     const i = NB.lineAt(sheet, p),
       most = tight ? 2 : tall ? 4 : 3,
       age = demo ? 1 : Math.min(1, (performance.now() - since) / 220);
-    if (tall && sheet[i - 1]) {
+    if (tall && sheet[i - 1] && others == 'show') {
       g.fillStyle = ink + 'a0';
-      font(g, 54, 700);
-      g.fillText(lines(g, sheet[i - 1].words.map(x => x.w).join(' '), w, 1)[0], 48, y + 50);
+      type(54, 700);
+      line(lines(g, sheet[i - 1].words.map(x => x.w).join(' '), w, 1)[0], y + 50);
       y += 92;
     }
-    y += 54 * (1 - age) ** 2;
-    let px = tight ? 84 : tall ? 104 : 96,
+    let px = Math.round((tight ? 84 : tall ? 104 : 96) * much),
       r = rows(sheet[i], px);
-    while (r.length > most && px > 46) r = rows(sheet[i], (px -= 6));
+    while ((r.length > most || r.length * px * 1.12 > foot - y) && px > 40) r = rows(sheet[i], (px -= 6));
+    if (others == 'hide') y += Math.max(0, (foot - y - r.length * px * 1.12) / 2);
+    y += 54 * (1 - age) ** 2;
     const now = sheet[i].words.findLast(x => x.t <= p + 0.06);
     for (const row of r) {
       y += px;
+      const left = mid ? (W - row.at(-1).x - g.measureText(row.at(-1).w).width) / 2 : 48;
       for (const o of row) {
-        g.fillStyle = now && o.t == now.t ? strong : o.t <= p ? ink : ink + '90';
-        g.fillText(o.w, 48 + o.x, y, w);
+        const sung = o.t <= p + 0.06;
+        g.fillStyle = lit == 'line' || (lit == 'sung' && sung) || (lit == 'word' && now && o.t == now.t) ? strong : sung ? ink : ink + '90';
+        g.fillText(o.w, left + o.x, y, w);
       }
       y += px * 0.12;
     }
     y += tight ? 10 : 26;
-    for (let n = i + 1; sheet[n]; n++) {
-      font(g, 58, 700);
+    const small = Math.round(58 * Math.min(1, much + 0.1)),
+      step = small * 1.14;
+    for (let n = i + 1; sheet[n] && others == 'show'; n++) {
+      type(small, 700);
       const l = lines(g, sheet[n].words.map(x => x.w).join(' '), w, 2);
-      if (y + l.length * 66 > foot) break;
+      if (y + l.length * step > foot) break;
       g.fillStyle = ink + 'a0';
-      for (const t of l) g.fillText(t, 48, (y += 66));
+      for (const t of l) line(t, (y += step));
       y += 20;
     }
   }

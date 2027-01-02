@@ -22,6 +22,31 @@
   const MOVE = { fold: 'Fold and burst', slam: 'Drop and crash', wave: 'Wave and blow away', type: 'Typewriter' },
     MOVES = Object.keys(MOVE),
     PLACE = { two: 'Two columns', mid: 'Middle, large', side: 'Beside the road' };
+  // what can be laid over every style: a colour from top to bottom, and letters
+  const PAINT = {
+      red: { name: 'Red', top: [1, 0.06, 0.04], low: [0.45, 0, 0.02] },
+      orange: { name: 'Orange', top: [1, 0.35, 0.03], low: [0.7, 0.08, 0] },
+      yellow: { name: 'Yellow', top: [1, 0.8, 0.08], low: [0.8, 0.35, 0.01] },
+      green: { name: 'Green', top: [0.15, 1, 0.25], low: [0.01, 0.4, 0.08] },
+      ice: { name: 'Ice blue', top: [0.6, 0.95, 1], low: [0.05, 0.4, 0.85] },
+      blue: { name: 'Blue', top: [0.1, 0.35, 1], low: [0.02, 0.05, 0.6] },
+      purple: { name: 'Purple', top: [0.6, 0.2, 1], low: [0.2, 0.02, 0.65] },
+      pink: { name: 'Pink', top: [1, 0.25, 0.65], low: [0.75, 0.02, 0.3] },
+      white: { name: 'White', top: [1, 1, 1], low: [0.6, 0.65, 0.72] },
+      pinkblue: { name: 'Pink to blue', top: [1, 0.1, 0.6], low: [0.05, 0.2, 1] },
+      yellowred: { name: 'Yellow to red', top: [1, 0.85, 0.1], low: [1, 0.05, 0.02] },
+      greenblue: { name: 'Green to blue', top: [0.2, 1, 0.4], low: [0.02, 0.2, 1] },
+      orangepurple: { name: 'Orange to purple', top: [1, 0.4, 0.05], low: [0.5, 0.03, 0.9] },
+    },
+    FONT = {
+      plain: { name: 'Plain', font: PLAIN, weight: '700 ' },
+      heavy: { name: 'Heavy', font: HEAVY, weight: '' },
+      gothic: { name: 'Gothic', font: 'NBGothic', weight: '' },
+      book: { name: 'Book', font: 'Georgia,"Times New Roman",serif', weight: '700 ' },
+      typed: { name: 'Typewriter', font: 'Consolas,"Liberation Mono",monospace', weight: '700 ' },
+      hand: { name: 'Handwriting', font: '"Segoe Print","Ink Free","Comic Sans MS",cursive', weight: '700 ' },
+    },
+    CASE = { caps: 'Capitals', text: 'As written' };
   const has = (o, k, other) => (Object.hasOwn(o, k) ? k : other);
   // ---- text and times ----
   // "[01:02.50] words" becomes {t, text}; times inside a line, where there are any, stay with their words
@@ -116,12 +141,36 @@
   }
   // ---- the song now ----
   const lyr = (NB.lyr = { parse, pieces, goOn, state: 'off', exact: false, list: [], at: 0 });
+  let worn = '',
+    dressed = null;
   let key = '',
     blocks = [],
     last = -1,
     asked = 0,
     turned = 0; // the "Lyrics timing" of this song
   const on = () => (Object.hasOwn(LOOK, NB.G?.nbLyr) ? LOOK[NB.G.nbLyr] : null),
+    // the style with the player's own colours and letters
+    dress = () => {
+      const s = on(),
+        { nbLyr, nbLyrC, nbLyrN, nbLyrF, nbLyrK } = NB.G || {},
+        k = [nbLyr, nbLyrC, nbLyrN, nbLyrF, nbLyrK].join();
+      if (!s) return null;
+      if (k == worn) return dressed;
+      worn = k;
+      dressed = { ...s, letters: [nbLyr, nbLyrF, nbLyrK].join() };
+      const paint = PAINT[has(PAINT, nbLyrC, '')];
+      if (paint || nbLyrC == 'cover') {
+        if (s.fx == 3) dressed.fx = 0; // a rainbow has every colour already
+        dressed.cover = !paint;
+        if (paint) Object.assign(dressed, { top: paint.top, low: paint.low });
+      }
+      const fresh = PAINT[has(PAINT, nbLyrN, '')];
+      if (fresh) dressed.fresh = fresh.top;
+      const f = FONT[has(FONT, nbLyrF, '')];
+      if (f) Object.assign(dressed, { font: f.font, weight: f.weight });
+      if (Object.hasOwn(CASE, nbLyrK)) dressed.small = nbLyrK == 'text';
+      return dressed;
+    },
     want = () => !!on() || NB.look?.().layout == 'lyrics', // over the road, on the phone, or both
     stamp = () => performance.now() / 1000,
     id = s => ('nbLyrT:' + s.artist + ' - ' + s.title).slice(0, 120),
@@ -263,7 +312,7 @@
     EARLY = 0.12; // a letter needs this long to be readable, so it starts that much before it is sung
   function spawn(p, now) {
     const letters = [],
-      style = on(),
+      style = dress(),
       place = has(PLACE, NB.G.nbLyrP, 'two'),
       size = Math.min(1.5, Math.max(0.5, +NB.G.nbLyrS || 1));
     let x = 0;
@@ -461,23 +510,26 @@ void main(){vec2 o=vec2(0.);
     scene.add(mesh);
     return { p, g, m, tex, scene, start: stamp(), new: true };
   }
+  // is the Gothic font there? It is loaded when something first asks; then() is called when it has come
+  lyr.gothic = then => {
+    if (font == 'there') return true;
+    font ||= new FontFace('NBGothic', Uint8Array.from(atob(NB.gothic), c => c.charCodeAt(0))).load().then(
+      x => (document.fonts.add(x), (look = ''), (font = 'there')),
+      () => (font = 'there'),
+    );
+    if (then) font.then(then);
+    return false;
+  };
   // p: the game's picture pipeline, to: the picture after its motion blur, cam: its camera
   // at(s, u): a place of the road in the world
   lyr.draw = (p, to, cam, at_ = NB.mp.game.at) => {
-    const style = on();
+    const style = dress();
     if (!shown || !eye || !style || !(NB.Texture || NB.tex)) return;
-    if (style.font == 'NBGothic' && !font) {
-      const f = new FontFace('NBGothic', Uint8Array.from(atob(NB.gothic), c => c.charCodeAt(0)));
-      font = f.load().then(
-        x => (document.fonts.add(x), (look = ''), (font = 'there')),
-        () => (font = 'there'),
-      );
-    }
-    if (style.font == 'NBGothic' && font != 'there') return;
-    if (look != NB.G.nbLyr) {
+    if (style.font == 'NBGothic' && !lyr.gothic()) return;
+    if (look != style.letters) {
       type(style);
       blocks = [];
-      look = NB.G.nbLyr;
+      look = style.letters;
     }
     tick();
     if (!blocks.length) return;
@@ -496,7 +548,7 @@ void main(){vec2 o=vec2(0.);
     blocks.forEach((b, i) => {
       // it glides ahead of the bike and comes a little closer; when it bursts it stays where it is, and the bike rides through
       const age = now - b.born,
-        s = b.die ? (b.s ??= eye.s + b.d) : eye.s + (b.d = AHEAD + 12 * Math.exp(-age * 1.5)),
+        s = b.die ? (b.s ??= eye.s + b.d) : eye.s + (b.d = Math.min(70, Math.max(18, +NB.G.nbLyrD || AHEAD)) + 12 * Math.exp(-age * 1.5)),
         mid = (b.at ??= eye.u) + (b.die ? 0 : (eye.u - b.at) * 0.02);
       b.at = mid;
       const at0 = mid * (b.mid ? 0.8 : 0.55) + b.side * (b.far + b.wide / 2),
@@ -536,7 +588,7 @@ void main(){vec2 o=vec2(0.);
     }
     u.fx.value = style.fx || 0;
     const night = p.nt.value > 0;
-    u.gain.value = lyr.glow[night ? 1 : 0];
+    u.gain.value = lyr.glow[night ? 1 : 0] * Math.min(2, Math.max(0.3, +NB.G.nbLyrB || 1));
     u.day.value = night ? 0 : 1; // a bright word needs a dark edge before a bright sky
     const r = p.r,
       clear = r.autoClear;
@@ -546,7 +598,7 @@ void main(){vec2 o=vec2(0.);
     r.autoClear = clear;
   };
   lyr.glow = [2.6, 1.6]; // by day, by night
-  Object.assign(lyr, { LOOK, MOVE, PLACE });
+  Object.assign(lyr, { LOOK, MOVE, PLACE, PAINT, FONT, dress });
   const pick = o => Object.entries(o).map(([k, x]) => [k, x.name || x]),
     late = x => (x > 0 ? '+' : '') + (+x).toFixed(1) + ' s';
   lyr.rows = () => [
@@ -577,8 +629,14 @@ void main(){vec2 o=vec2(0.);
                 ? 'This graphics card cannot run the model Max. Pick another one in Music (F8), Lyrics models.'
                 : 'Hears SoundCloud and the Spotify app, nothing else. The sound stays on your PC and is not kept, only the words and times found are.',
     },
+    { k: 'nbLyrC', t: 'pick', n: 'Lyrics, colour', if: () => !!on(), o: () => [['own', 'Of the style'], ['cover', 'From the cover'], ...pick(PAINT)], d: () => 'The colour of the letters, in every style. Fire and Chrome take it on too.' },
+    { k: 'nbLyrN', t: 'pick', n: 'Lyrics, newest word', if: () => !!on(), o: () => [['own', 'Of the style'], ...pick(PAINT).slice(0, 9)], d: () => 'The colour a word has in the moment it is sung.' },
+    { k: 'nbLyrF', t: 'pick', n: 'Lyrics, font', if: () => !!on(), o: () => [['own', 'Of the style'], ...pick(FONT)], d: () => 'The shape of the letters.' },
+    { k: 'nbLyrK', t: 'pick', n: 'Lyrics, letters', if: () => !!on(), o: () => [['own', 'Of the style'], ...pick(CASE)], d: () => 'Everything in capitals, or large and small letters as the words are written.' },
+    { k: 'nbLyrB', t: 'range', lo: 0.4, hi: 1.6, st: 0.05, n: 'Lyrics, brightness', if: () => !!on(), d: () => 'How strongly the letters glow.' },
     { k: 'nbLyrM', t: 'pick', n: 'Lyrics, movement', if: () => !!on(), o: () => pick(MOVE), d: () => 'How the letters come and go.' },
     { k: 'nbLyrP', t: 'pick', n: 'Lyrics, place', if: () => !!on(), o: () => pick(PLACE), d: () => 'Where the words stand.' },
+    { k: 'nbLyrD', t: 'range', lo: 20, hi: 60, st: 2, n: 'Lyrics, distance', if: () => !!on(), d: () => 'How far ahead of the bike the words stand.', u: x => Math.round(x) + ' m' },
     { k: 'nbLyrS', t: 'range', lo: 0.5, hi: 1.5, st: 0.05, n: 'Lyrics, size', if: () => !!on(), d: () => 'How large the letters are.' },
     { k: 'nbLyrT', t: 'range', lo: -3, hi: 3, st: 0.1, n: 'Lyrics, timing', if: want, d: () => 'To the right the words come earlier, to the left later. It is kept for each song.', u: late },
   ];

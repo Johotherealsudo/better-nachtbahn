@@ -940,6 +940,14 @@
       colours = pick('Colour'),
       backs = pick('Background'),
       times = pick('Song position');
+    if (l.layout == 'lyrics') {
+      const ly = NB.lyLook();
+      for (const [key, [title, list]] of Object.entries(NB.LYRICS)) {
+        const box = pick(title);
+        for (const [k, n] of Object.entries(list)) add(box, () => set(key, k), k == ly[key.at(-1)], n);
+      }
+      if (ly.F == 'gothic') NB.lyr.gothic(() => (preview(), NB.paint()));
+    }
     for (const [k, n] of [
       [false, 'Phone'],
       [true, 'Tablet'],

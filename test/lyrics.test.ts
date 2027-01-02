@@ -88,7 +88,7 @@ test('lyrics: of several entries the one most agree with is taken, best with wor
 test('lyrics: every look, movement and place has a name and its settings row', () => {
   expect(Object.keys(L.LOOK).length).toBeGreaterThanOrEqual(12);
   for (const x of Object.values(L.LOOK) as any[]) for (const c of ['top', 'low', 'edge', 'fresh']) expect(x[c].length).toBe(3);
-  expect(L.rows().map((r: any) => r.k)).toEqual(['nbLyr', 'nbLyrE', 'nbLyrM', 'nbLyrP', 'nbLyrS', 'nbLyrT']);
+  expect(L.rows().map((r: any) => r.k)).toEqual(['nbLyr', 'nbLyrE', 'nbLyrC', 'nbLyrN', 'nbLyrF', 'nbLyrK', 'nbLyrB', 'nbLyrM', 'nbLyrP', 'nbLyrD', 'nbLyrS', 'nbLyrT']);
 });
 test('Spotify: the position is exact and the way of the message is added', () => {
   const { news } = require('../mod/spotify.cjs');

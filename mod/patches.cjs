@@ -410,7 +410,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Speed feel does not rebuild the picture',
     find: '[`move`,`shake`,`calmCrash`,',
-    put: '[`nbReal`,`nbCam`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbTab`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
+    put: '[`nbReal`,`nbCam`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbLyr`,`nbLyrE`,`nbLyrC`,`nbLyrN`,`nbLyrF`,`nbLyrK`,`nbLyrB`,`nbLyrD`,`nbLyrM`,`nbLyrP`,`nbLyrS`,`nbLyrT`,`nbTab`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
   },
   {
     area: 'menu',
@@ -509,7 +509,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Reset to default resets it',
     find: 'Object.assign(this.sound.vol,this.sound.first),',
-    put: 'O.nbVol=1,O.nbLyr=`off`,O.nbLyrM=`fold`,O.nbLyrP=`two`,O.nbLyrS=1,O.nbLyrT=0,O.nbLyrE=`off`,Object.assign(this.sound.vol,this.sound.first),',
+    put: 'O.nbVol=1,O.nbLyr=`off`,O.nbLyrM=`fold`,O.nbLyrP=`two`,O.nbLyrS=1,O.nbLyrT=0,O.nbLyrE=`off`,O.nbLyrC=O.nbLyrN=O.nbLyrF=O.nbLyrK=`own`,O.nbLyrB=1,O.nbLyrD=34,Object.assign(this.sound.vol,this.sound.first),',
   },
   {
     area: 'menu',
@@ -701,7 +701,7 @@ const CHOICE = [
     area: 'menu',
     why: 'first value of Speed feel',
     find: 'game:{veil:`off`,bike:`harz`,',
-    put: 'game:{veil:`off`,nbRide:!1,nbRdLean:1,nbRdDeep:1,nbRdBlur:1,nbRdLens:1,nbRdShake:1,nbSrc:`sc`,nbPhLay:`cover`,nbPhCol:`auto`,nbPhBack:`blur`,nbPhTime:!0,nbTab:!1,nbSky:`original`,nbSkyN:`original`,nbSkyTurn:0,nbSkyGain:1,nbFit:`original`,nbWCloth:`hoodie`,nbWPat:`stripes`,nbWJ:`black`,nbWJ2:`red`,nbWG:`black`,nbWG2:`red`,nbWT:`original`,nbWJH:`#c21a1a`,nbWJ2H:`#e9e9e6`,nbWGH:`#121316`,nbWG2H:`#c21a1a`,nbWTH:`#17264e`,speedFeel:1,sfAdv:!1,sfView:1,sfBlur:1,sfEdge:1,sfWind:1,sfShake:1,sfFrom:100,sfFull:300,bike:`harz`,',
+    put: 'game:{veil:`off`,nbRide:!1,nbRdLean:1,nbRdDeep:1,nbRdBlur:1,nbRdLens:1,nbRdShake:1,nbSrc:`sc`,nbPhLay:`cover`,nbPhCol:`auto`,nbPhBack:`blur`,nbPhTime:!0,nbPhLyH:`word`,nbPhLyF:`phone`,nbPhLyS:`normal`,nbPhLyA:`left`,nbPhLyN:`show`,nbTab:!1,nbSky:`original`,nbSkyN:`original`,nbSkyTurn:0,nbSkyGain:1,nbFit:`original`,nbWCloth:`hoodie`,nbWPat:`stripes`,nbWJ:`black`,nbWJ2:`red`,nbWG:`black`,nbWG2:`red`,nbWT:`original`,nbWJH:`#c21a1a`,nbWJ2H:`#e9e9e6`,nbWGH:`#121316`,nbWG2H:`#c21a1a`,nbWTH:`#17264e`,speedFeel:1,sfAdv:!1,sfView:1,sfBlur:1,sfEdge:1,sfWind:1,sfShake:1,sfFrom:100,sfFull:300,bike:`harz`,',
   },
   {
     area: 'menu',
@@ -709,7 +709,7 @@ const CHOICE = [
     find: 'controls:{gearbox:`auto`,',
     put: 'controls:{nbNext:5,nbPrev:4,nbPlay:3,gearbox:`auto`,',
   },
-  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,nbLyr:`off`,nbLyrM:`fold`,nbLyrP:`two`,nbLyrS:1,nbLyrT:0,nbLyrE:`off`,rode:!1,' },
+  { area: 'menu', why: 'first SoundCloud volume and Foliage', find: 'told:!1,rode:!1,', put: 'told:!1,nbVol:1,nbOwn:null,nbReal:`real`,nbCam:`off`,nbGreen:`original`,nbLyr:`off`,nbLyrM:`fold`,nbLyrP:`two`,nbLyrS:1,nbLyrT:0,nbLyrE:`off`,nbLyrC:`own`,nbLyrN:`own`,nbLyrF:`own`,nbLyrK:`own`,nbLyrB:1,nbLyrD:34,rode:!1,' },
 ];
 const INDEX = [
   {
