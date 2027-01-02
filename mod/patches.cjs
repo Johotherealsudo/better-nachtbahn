@@ -515,13 +515,13 @@ const PATCHES = [
     area: 'menu',
     why: 'preview of the sky beside the settings',
     find: 'classList.toggle(`on`,e.k==`bright`)',
-    put: 'classList.toggle(`on`,e.k==`bright`),NB.skyShow(this.pg,e.k),NB.wear.show(this.pg,e.k)',
+    put: 'classList.toggle(`on`,e.k==`bright`),NB.skyShow(this.pg,e.k),NB.lyr.peek(this.pg),NB.wear.show(this.pg,e.k)',
   },
   {
     area: 'menu',
     why: 'no preview on another page of the settings',
     find: 'querySelector(`.test`).classList.remove(`on`),this.sync()',
-    put: 'querySelector(`.test`).classList.remove(`on`),NB.skyShow(this.pg,``),NB.wear.show(this.pg,``),this.sync()',
+    put: 'querySelector(`.test`).classList.remove(`on`),NB.skyShow(this.pg,``),NB.lyr.peek(this.pg),NB.wear.show(this.pg,``),this.sync()',
   },
   {
     area: 'menu',

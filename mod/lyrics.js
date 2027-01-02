@@ -262,7 +262,7 @@
   let glyphs = new Map(),
     look = '',
     pen = null,
-    inked = false,
+    ink = 0, // goes up with every new letter on the sheet
     font = null;
   if (canvas) {
     canvas.width = CW * COLS;
@@ -293,7 +293,7 @@
     pen.restore();
     g = { u: x / canvas.width, v: y / canvas.height, w: Math.min(w, CW - 16) / CH };
     glyphs.set(c, g);
-    inked = true;
+    ink++;
     return g;
   }
   function type(style) {
@@ -306,7 +306,7 @@
     pen.textAlign = 'center';
     pen.lineJoin = 'round';
     glyphs = new Map();
-    inked = true;
+    ink++;
   }
   const AHEAD = 34, // metres
     EARLY = 0.12; // a letter needs this long to be readable, so it starts that much before it is sung
@@ -358,17 +358,172 @@
       b.s = null; // the place on the road is held from the next picture on
     }
   };
+  // ---- the preview beside the settings: made-up lines go round while the rows of the lyrics are in sight ----
+  const demo = { list: [], at: 0 };
+  let peekPage = null,
+    peeking = false,
+    began = 0,
+    chosen = '';
+  lyr.peek = page => {
+    if (!peekPage) setInterval(() => !peeking && insight() && peep(), 200);
+    peekPage = page;
+  };
+  const insight = () => {
+    const first = on() && peekPage?.isConnected && peekPage.querySelector('[data-k="nbLyr"]'),
+      end = first && peekPage.querySelector('[data-k="nbLyrT"]');
+    return !!end && first.getClientRects().length > 0 && first.getBoundingClientRect().top < innerHeight * 0.75 && end.getBoundingClientRect().bottom > innerHeight * 0.2;
+  };
+  lyr.peeking = () => peeking;
+  const afresh = () => {
+    blocks = [];
+    last = -1;
+    laid = false;
+  };
+  // a canvas of its own beside the page, with the letters, colours and movements of the road. The main menu has only a photo behind it.
+  function peep() {
+    const now = stamp(),
+      is = insight() && (S ||= stage()) != 'none';
+    if (is != peeking) {
+      peeking = is;
+      chosen = '';
+      afresh();
+    }
+    if (S?.canvas) S.canvas.style.display = is ? 'block' : 'none';
+    if (!is) return;
+    requestAnimationFrame(peep);
+    // a change is shown from the first word on
+    const G = NB.G,
+      k = [G.nbLyr, G.nbLyrF, G.nbLyrK, G.nbLyrM, G.nbLyrP, G.nbLyrS].join(),
+      style = dress();
+    if (!ready(style)) return;
+    if (k != chosen) {
+      chosen = k;
+      began = now;
+      afresh();
+    }
+    if (!demo.list.length) demo.list = pieces(parse('[00:00.30]This is how your lyrics look\n[00:03.60]Every word comes as it is sung\n[00:07.20]'));
+    const s = (now - began) * 30;
+    eye = { x: 0, y: 1.5, z: -s, s, u: 0 };
+    tick();
+    S.draw(style);
+  }
+  let S = null;
+  function stage() {
+    const c = document.createElement('canvas'),
+      gl = c.getContext('webgl2', { alpha: true, antialias: true });
+    if (!gl) return 'none';
+    c.id = 'nblyrics';
+    c.style.cssText = 'position:fixed;right:0;top:0;width:57vw;height:78vh;z-index:5;pointer-events:none;filter:drop-shadow(0 0 7px #ffffff38)';
+    document.body.append(c);
+    const shader = (type, text) => {
+        const x = gl.createShader(type);
+        gl.shaderSource(x, '#version 300 es\nprecision highp float;\n' + text);
+        gl.compileShader(x);
+        return x;
+      },
+      prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, '#define attribute in\n#define varying out\nin vec3 position;\n' + VERT));
+    // the game turns its light into the colours of the screen later on, here it happens at once
+    gl.attachShader(
+      prog,
+      shader(
+        gl.FRAGMENT_SHADER,
+        '#define varying in\n#define texture2D texture\nout vec4 seen;\n' +
+          FRAG.replace('gl_FragColor=vec4(col*gain,a*k.x);', 'vec3 lit=col*gain*.4;lit=clamp(lit*(2.51*lit+.03)/(lit*(2.43*lit+.59)+.14),0.,1.);seen=vec4(pow(lit,vec3(1./2.2)),1.)*(a*k.x);'),
+      ),
+    );
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.warn('lyrics preview', gl.getProgramInfoLog(prog));
+      c.remove();
+      return 'none';
+    }
+    gl.useProgram(prog);
+    const { corner, index } = squares(),
+      n = MAX * DEEP * 4,
+      bind = (name, size, data) => {
+        const b = gl.createBuffer(),
+          at = gl.getAttribLocation(prog, name);
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(at);
+        gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
+        return { b, array: data, needsUpdate: false };
+      };
+    bind('position', 3, corner);
+    const attributes = { at: bind('at', 4, new Float32Array(n * 4)), uvs: bind('uvs', 4, new Float32Array(n * 4)), who: bind('who', 3, new Float32Array(n * 3)) };
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW);
+    const picture = unit => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, unit ? gl.NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+    };
+    // nothing stands before the letters here
+    picture(1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    picture(0);
+    const where = {},
+      u = (k, f, ...v) => gl['uniform' + f]((where[k] ??= gl.getUniformLocation(prog, k)), ...v),
+      vec = () => ({ value: new Float32Array(BLOCKS * 4) }),
+      uniforms = { B: vec(), D: vec(), E: vec() };
+    for (const k of ['now', 'top', 'low', 'edge', 'fresh', 'fx', 'gain', 'day']) uniforms[k] = { value: 0 };
+    let drawn = 0;
+    const R = { start: stamp(), ink: -1, g: { attributes, setDrawRange: (a, b) => (drawn = b) }, m: { uniforms } };
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return {
+      canvas: c,
+      draw(style) {
+        const k = Math.min(2, devicePixelRatio || 1),
+          w = Math.round(c.clientWidth * k),
+          h = Math.round(c.clientHeight * k);
+        if (c.width != w || c.height != h) Object.assign(c, { width: w, height: h });
+        gl.viewport(0, 0, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (!w || !h || !blocks.length) return;
+        lay(R, style, (s, x) => ({ x, y: 0, z: -s }), 1);
+        for (const a of Object.values(attributes)) {
+          if (!a.needsUpdate) continue;
+          gl.bindBuffer(gl.ARRAY_BUFFER, a.b);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.array);
+          a.needsUpdate = false;
+        }
+        if (R.ink != ink) {
+          R.ink = ink;
+          gl.activeTexture(gl.TEXTURE0);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+        // as large as on the road: the same angle of view, for the part of the screen this canvas has
+        const f = (1.5 * innerHeight) / c.clientHeight;
+        u('P', 'Matrix4fv', false, [(f * h) / w, 0, 0, 0, 0, f, 0, 0, 0, 0, -1.001, -1, 0, 0, -0.2, 0]);
+        u('V', 'Matrix4fv', false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        for (const q of 'BDE') u(q, '4fv', uniforms[q].value);
+        for (const q of ['top', 'low', 'edge', 'fresh']) u(q, '3fv', uniforms[q].value);
+        for (const q of ['now', 'fx', 'gain', 'day']) u(q, '1f', uniforms[q].value);
+        u('t', '1i', 0);
+        u('tD', '1i', 1);
+        u('res', '2f', w, h);
+        u('far', '2f', -1.001, -0.2);
+        gl.drawElements(gl.TRIANGLES, drawn, gl.UNSIGNED_INT, 0);
+      },
+    };
+  }
   // once per picture: which pieces are due
   function tick() {
-    const p = pos(),
+    const from = peeking ? demo : lyr,
+      p = peeking ? (stamp() - began) % 7.6 : pos(),
       now = stamp();
     if (last < 0 || p < last - 0.6 || p > last + 1.5) {
       for (const b of blocks) burst(b);
-      lyr.at = lyr.list.findIndex(x => x.t > p - 0.3);
-      if (lyr.at < 0) lyr.at = lyr.list.length;
+      from.at = from.list.findIndex(x => x.t > p - 0.3);
+      if (from.at < 0) from.at = from.list.length;
     }
     last = p;
-    for (let x; (x = lyr.list[lyr.at]) && x.t <= p + EARLY; lyr.at++) {
+    for (let x; (x = from.list[from.at]) && x.t <= p + EARLY; from.at++) {
       for (const b of blocks) {
         if (b.mid && b.line == x.line && !b.die) b.move = 3; // in the middle one piece simply makes room for the next
         if (b.line != x.line || b.mid) burst(b);
@@ -376,7 +531,7 @@
       }
       spawn(x, p);
     }
-    if (!NB.now?.paused) for (const b of blocks) if (p > b.end) burst(b);
+    if (peeking || !NB.now?.paused) for (const b of blocks) if (p > b.end) burst(b);
     const n = blocks.length;
     blocks = blocks.filter(b => !b.die || now - b.die < 2.2);
     if (blocks.length != n) laid = false;
@@ -390,7 +545,8 @@
     song();
     const ear = want() && NB.G.nbLyrE == 'on';
     if (ear != hears) NB.ear?.((hears = ear));
-    shown = !!(!hidden && on() && NB.riding() && lyr.list.length && NB.now);
+    shown = !!(!hidden && !peeking && on() && NB.riding() && lyr.list.length && NB.now);
+    if (peeking) return;
     if (!shown) {
       if (!NB.riding()) {
         blocks = [];
@@ -445,6 +601,19 @@ void main(){vec2 o=vec2(0.);
   vec3 front=mix(mix(rim,own,f),mix(mix(fresh*.8,vec3(.012),day),fresh,f),1.-k.y);
   // the sides are the darker colour of the face
   vec3 col=k.z>.5?mix(own,fresh*.55,1.-k.y)*mix(.42,.16,k.z/${DEEP}.):front*(1.+1.4*(1.-k.w));gl_FragColor=vec4(col*gain,a*k.x);}`;
+  // the squares of all letters, every one in its layers from the back to the front
+  function squares() {
+    const corner = new Float32Array(MAX * DEEP * 12),
+      index = [];
+    for (let i = 0; i < MAX; i++)
+      for (let d = 0; d < DEEP; d++) {
+        const q = (i * DEEP + d) * 4;
+        [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5].forEach((x, j) => (corner[(q + (j >> 1)) * 3 + (j & 1)] = x));
+        for (let j = 0; j < 4; j++) corner[(q + j) * 3 + 2] = DEEP - 1 - d;
+        index.push(q, q + 1, q + 2, q, q + 2, q + 3);
+      }
+    return { corner, index };
+  }
   let R = null;
   function make(p, cam) {
     const proto = Object.getPrototypeOf(p.q.geometry.constructor),
@@ -455,15 +624,7 @@ void main(){vec2 o=vec2(0.);
       g = new proto(),
       n = MAX * DEEP * 4,
       val = value => ({ value });
-    const corner = new Float32Array(n * 3),
-      index = [];
-    for (let i = 0; i < MAX; i++)
-      for (let d = 0; d < DEEP; d++) {
-        const q = (i * DEEP + d) * 4;
-        [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5].forEach((x, j) => (corner[(q + (j >> 1)) * 3 + (j & 1)] = x));
-        for (let j = 0; j < 4; j++) corner[(q + j) * 3 + 2] = DEEP - 1 - d; // from the back to the front
-        index.push(q, q + 1, q + 2, q, q + 2, q + 3);
-      }
+    const { corner, index } = squares();
     g.setAttribute('position', new Attr(corner, 3));
     g.setAttribute('at', new Attr(new Float32Array(n * 4), 4));
     g.setAttribute('uvs', new Attr(new Float32Array(n * 4), 4));
@@ -508,7 +669,7 @@ void main(){vec2 o=vec2(0.);
       scene = new p.sc.constructor();
     mesh.frustumCulled = false;
     scene.add(mesh);
-    return { p, g, m, tex, scene, start: stamp(), new: true };
+    return { p, g, m, tex, scene, start: stamp(), ink: -1, new: true };
   }
   // is the Gothic font there? It is loaded when something first asks; then() is called when it has come
   lyr.gothic = then => {
@@ -520,20 +681,18 @@ void main(){vec2 o=vec2(0.);
     if (then) font.then(then);
     return false;
   };
-  // p: the game's picture pipeline, to: the picture after its motion blur, cam: its camera
-  // at(s, u): a place of the road in the world
-  lyr.draw = (p, to, cam, at_ = NB.mp.game.at) => {
-    const style = dress();
-    if (!shown || !eye || !style || !(NB.Texture || NB.tex)) return;
-    if (style.font == 'NBGothic' && !lyr.gothic()) return;
+  // the letters of this style are on their sheet; false while a font is still loading
+  function ready(style) {
+    if (style.font == 'NBGothic' && !lyr.gothic()) return false;
     if (look != style.letters) {
       type(style);
       blocks = [];
       look = style.letters;
     }
-    tick();
-    if (!blocks.length) return;
-    if (R?.p != p) R = make(p, cam);
+    return true;
+  }
+  // where every piece and letter stands now, and its colours, for the renderer R. day: 1 by day, 0 by night
+  function lay(R, style, at_, day) {
     const u = R.m.uniforms,
       { at, uvs, who } = R.g.attributes,
       now = stamp();
@@ -544,7 +703,6 @@ void main(){vec2 o=vec2(0.);
       laid = false;
     }
     let n = 0;
-    if (R.new) laid = R.new = false;
     blocks.forEach((b, i) => {
       // it glides ahead of the bike and comes a little closer; when it bursts it stays where it is, and the bike rides through
       const age = now - b.born,
@@ -572,14 +730,7 @@ void main(){vec2 o=vec2(0.);
       R.g.setDrawRange(0, n * DEEP * 6);
       at.needsUpdate = uvs.needsUpdate = who.needsUpdate = laid = true;
     }
-    if (inked) R.tex.needsUpdate = true;
-    inked = false;
-    u.P.value.copy(cam.projectionMatrix);
-    u.V.value.copy(cam.matrixWorldInverse);
     u.now.value = now - R.start;
-    u.tD.value = p.main.depthTexture;
-    u.res.value.set(p.ow, p.oh);
-    u.far.value.set(cam.projectionMatrix.elements[10], cam.projectionMatrix.elements[14]);
     for (const k of ['top', 'low', 'edge', 'fresh']) u[k].value = style[k];
     const tint = style.cover && /^#[0-9a-f]{6}$/i.test(NB.tint?.() || '') && [1, 3, 5].map(i => (parseInt(NB.tint().slice(i, i + 2), 16) / 255) ** 2.2);
     if (tint) {
@@ -587,9 +738,28 @@ void main(){vec2 o=vec2(0.);
       u.low.value = tint.map(x => x * 0.3);
     }
     u.fx.value = style.fx || 0;
-    const night = p.nt.value > 0;
-    u.gain.value = lyr.glow[night ? 1 : 0] * Math.min(2, Math.max(0.3, +NB.G.nbLyrB || 1));
-    u.day.value = night ? 0 : 1; // a bright word needs a dark edge before a bright sky
+    u.gain.value = lyr.glow[day ? 0 : 1] * Math.min(2, Math.max(0.3, +NB.G.nbLyrB || 1));
+    u.day.value = day; // a bright word needs a dark edge before a bright sky
+  }
+  // p: the game's picture pipeline, to: the picture after its motion blur, cam: its camera
+  // at(s, u): a place of the road in the world
+  lyr.draw = (p, to, cam, at_ = NB.mp.game.at) => {
+    const style = dress();
+    if (!shown || !eye || !style || !(NB.Texture || NB.tex)) return;
+    if (!ready(style)) return;
+    tick();
+    if (!blocks.length) return;
+    if (R?.p != p) R = make(p, cam);
+    if (R.new) laid = R.new = false;
+    lay(R, style, at_, p.nt.value > 0 ? 0 : 1);
+    if (R.ink != ink) R.tex.needsUpdate = true;
+    R.ink = ink;
+    const u = R.m.uniforms;
+    u.P.value.copy(cam.projectionMatrix);
+    u.V.value.copy(cam.matrixWorldInverse);
+    u.tD.value = p.main.depthTexture;
+    u.res.value.set(p.ow, p.oh);
+    u.far.value.set(cam.projectionMatrix.elements[10], cam.projectionMatrix.elements[14]);
     const r = p.r,
       clear = r.autoClear;
     r.autoClear = false;
