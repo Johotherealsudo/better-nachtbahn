@@ -7,7 +7,7 @@
   const cv = document.createElement('canvas'),
     g = cv.getContext('2d', { alpha: false });
   cv.width = 1024;
-  cv.height = 462;
+  cv.height = NB.H;
   cv.tabIndex = 0;
   cv.id = 'nbweb';
   cv.setAttribute('aria-label', 'The web page. Click it to type in it, Esc leaves it.');
@@ -24,6 +24,11 @@
     canvas: cv,
     KEY,
     shown: () => on && !!now.url,
+    resize() {
+      cv.height = NB.H;
+      cv.style.aspectRatio = 1024 / NB.H;
+      ask('size', { high: NB.H });
+    },
     // words or an address
     go(text, where) {
       note = '';
@@ -122,7 +127,7 @@
     if (!seen() || !cv.offsetWidth) return;
     const r = cv.getBoundingClientRect(),
       room = (l.getBoundingClientRect().bottom - r.y - l.scrollTop - 10) * (cv.offsetWidth / r.width);
-    cv.style.maxWidth = Math.round(Math.max(420, (room * 1024) / 462)) + 'px';
+    cv.style.maxWidth = Math.round(Math.max(420, (room * 1024) / cv.height)) + 'px';
   };
   setInterval(() => {
     look();
@@ -159,7 +164,7 @@
   // mouse
   const at = e => {
     const r = cv.getBoundingClientRect();
-    return { x: ((e.clientX - r.x) / r.width) * 1024, y: ((e.clientY - r.y) / r.height) * 462 };
+    return { x: ((e.clientX - r.x) / r.width) * 1024, y: ((e.clientY - r.y) / r.height) * cv.height };
   };
   cv.onpointerdown = e => {
     if (e.button) return;

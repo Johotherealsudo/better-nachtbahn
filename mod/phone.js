@@ -2,9 +2,10 @@
 (() => {
   const NB = window.NB,
     W = 1024,
-    H = 462,
     STRIP = 132,
     FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
+  let H = 462; // 682 on the tablet
+  NB.H = H;
   NB.LAYOUT = { cover: 'Cover', full: 'Full cover', record: 'Record', text: 'Big text', map: 'Map and song', off: 'Map only' };
   NB.COLOUR = {
     auto: 'From the cover',
@@ -87,6 +88,14 @@
     }
   };
   NB.tint = () => tint;
+  // the game has changed between phone and tablet
+  NB.resize = h => {
+    H = NB.H = cv.height = h;
+    grounds.clear();
+    NB.tex?.dispose();
+    NB.web?.resize();
+    NB.paint();
+  };
   const font = (g, px, weight = 700) => (g.font = `${weight} ${px}px ${FONT}`);
   // breaks text into at most n lines of width w, the last one shortened with …
   function lines(g, text, w, n) {
@@ -210,7 +219,8 @@
     const { layout, back } = look,
       colour = look.colour == 'auto' ? tint : NB.COLOUR[look.colour],
       timed = look.time && s.dur > 0,
-      tight = h < H,
+      tight = h < 462,
+      tall = h > 500,
       light = back == 'light',
       ink = light ? '#0c0e12' : '#ffffff',
       dim = light ? '#3c444d' : '#dde3e8';
@@ -271,7 +281,7 @@
     g.drawImage(ground(back, colour, h), 0, 0);
     if (layout == 'text') {
       const w = W - 104,
-        big = tight ? 92 : 112,
+        big = tight ? 92 : tall ? 140 : 112,
         t = two(g, s, w, big);
       g.fillStyle = strong;
       g.fillRect(0, 0, 18, h);
@@ -280,9 +290,9 @@
       else if (!tight) state(g, s, 56, h - 78, 56, strong);
       return;
     }
-    const c = h * 0.8,
+    const c = Math.min(h * 0.8, 440),
       cy = (h - c) / 2,
-      cx = cy + 14;
+      cx = Math.min(cy, 46) + 14;
     if (layout == 'record') {
       const R = c * 0.56;
       g.save();

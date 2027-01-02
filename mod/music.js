@@ -896,6 +896,7 @@
       y = listE.scrollTop,
       set = (k, v) => {
         NB.G[k] = v;
+        if (k == 'nbTab') NB.slab.set(v);
         NB.save();
         NB.paint();
         phone();
@@ -903,13 +904,15 @@
       canvas = w => {
         const c = el('canvas');
         c.width = w;
-        c.height = (w * 462) / 1024;
+        c.height = (w * NB.H) / 1024;
+        c.style.aspectRatio = 1024 / NB.H;
         return c;
       },
       big = canvas(1024),
       glass = el('div', 'glass'),
       grid = el('div', 'looks'),
-      out = [el('h2', '', 'Phone display'), glass, el('h3', '', 'Layout'), grid];
+      device = el('div', 'pick'),
+      out = [el('h2', '', 'Phone display'), glass, el('h3', '', 'Device'), device, el('h3', '', 'Layout'), grid];
     glass.append(big);
     looks = [[big, null]];
     const add = (box, f, on, ...inner) => {
@@ -920,6 +923,7 @@
       box.append(b);
     };
     grid.dataset.k = 'l';
+    device.dataset.k = 'd';
     for (const [k, n] of Object.entries(NB.LAYOUT)) {
       const c = canvas(512);
       looks.push([c, k]);
@@ -934,6 +938,11 @@
       colours = pick('Colour'),
       backs = pick('Background'),
       times = pick('Song position');
+    for (const [k, n] of [
+      [false, 'Phone'],
+      [true, 'Tablet'],
+    ])
+      add(device, () => set('nbTab', k), k == !!NB.G.nbTab, n);
     for (const [k, n] of Object.entries(NB.COLOUR)) {
       const s = el('s');
       s.style.background = k == 'auto' ? 'conic-gradient(#ff5500,#ffc23d,#3ddc84,#4aa3ff,#a974ff,#ff5500)' : n;
@@ -957,7 +966,7 @@
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
       g.scale(c.width / 1024, c.width / 1024);
-      NB.drawSong(g, NB.demo(), k ? { ...l, layout: k } : l, 462, NB.turn);
+      NB.drawSong(g, NB.demo(), k ? { ...l, layout: k } : l, NB.H, NB.turn);
     }
   }
 

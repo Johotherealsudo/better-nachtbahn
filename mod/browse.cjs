@@ -1,7 +1,8 @@
 // The browser for the phone at the handlebar, desktop side. One web page lives in a window that is never shown. Its pictures go to the game's page,
 // which lays them on the phone. The page gets no door to the game or the PC: no preload, no permissions, no downloads, a store of its own.
 const WIDE = 1024,
-  HIGH = 462; // the glass of the phone
+  HIGH = 462, // the glass of the phone
+  TALL = 682; // and of the tablet
 const START = 'https://www.youtube.com/';
 // what the player typed: an address, or words to look for
 const target = (text, where) => {
@@ -20,9 +21,9 @@ function allowed(u) {
   }
 }
 // what the game's page may send on to the web page: mouse, wheel and keys, nothing else
-const input = m => {
+const input = (m, high = HIGH) => {
   const at = (v, max) => Math.max(0, Math.min(max - 1, Math.round(+v || 0))),
-    p = { x: at(m?.x, WIDE), y: at(m?.y, HIGH) };
+    p = { x: at(m?.x, WIDE), y: at(m?.y, high) };
   if (m?.type == 'mouseMove') return [{ type: 'mouseMove', ...p }];
   if (m?.type == 'mouseDown' || m?.type == 'mouseUp')
     return [{ type: m.type, ...p, button: 'left', clickCount: Math.max(1, Math.min(3, m.n | 0)) }];
@@ -55,6 +56,7 @@ exports.install = ({ BrowserWindow, session, ipcMain, isGame, loud }) => {
     free = true, // the last picture has arrived
     next = null,
     vol = 1,
+    high = HIGH,
     pressed = 0,
     full = false;
   const c = () => (win && !win.isDestroyed() ? win.webContents : null);
@@ -91,7 +93,7 @@ exports.install = ({ BrowserWindow, session, ipcMain, isGame, loud }) => {
     win = new BrowserWindow({
       show: false,
       width: WIDE,
-      height: HIGH,
+      height: high,
       useContentSize: true,
       frame: false,
       skipTaskbar: true,
@@ -177,7 +179,7 @@ exports.install = ({ BrowserWindow, session, ipcMain, isGame, loud }) => {
       if (['paste', 'copy', 'selectAll'].includes(m.what)) w[m.what]();
       return;
     }
-    for (const x of input(m)) w.sendInputEvent(x);
+    for (const x of input(m, high)) w.sendInputEvent(x);
   });
   ipcMain.handle('nb:web', async (e, m) => {
     if (!isGame(e) || !m) return null;
@@ -186,6 +188,11 @@ exports.install = ({ BrowserWindow, session, ipcMain, isGame, loud }) => {
       const owner = BrowserWindow.fromWebContents(to);
       owner?.once('closed', () => stop()); // otherwise the program would live on without a window
       to.on('did-navigate', () => stop());
+    }
+    if (m.do == 'size') {
+      high = m.high == TALL ? TALL : HIGH;
+      if (c()) win.setContentSize(WIDE, high);
+      return;
     }
     if (m.do == 'go') {
       const url = m.text ? target(m.text, m.where) : START;

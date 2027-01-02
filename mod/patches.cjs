@@ -300,6 +300,66 @@ const PATCHES = [
   },
   {
     area: 'phone',
+    why: 'tablet: its measures',
+    find: 'v0={a:.08,b:.0385,R:.0125,',
+    put: 'v0={...NB.slab.size(!1),R:.0125,',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: the screen in the mirrors of the bike, from the size that can change',
+    find: 'const vec2 H=vec2(${v0.lcd.map(e=>e.toFixed(4)).join()});',
+    put: 'vec2 H=uPh.xy-vec2(.0055,uPh.y>.05?.0057:.0049);',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: the screen itself',
+    find: 'const vec2 H=vec2(${v0.lcd.map(Mk).join()});',
+    put: 'vec2 H=uPh.xy-vec2(.0055,uPh.y>.05?.0057:.0049);',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: the hole of the camera',
+    find: 'length(u-vec2(-${Mk(v0.lcd[0]-.005)},0.))',
+    put: 'length(u-vec2(.005-H.x,0.))',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: the rubbed edge',
+    find: 'vec2(${Mk(v0.a-v0.R)},${Mk(v0.b-v0.R)})',
+    put: '(uPh.xy-${Mk(v0.R)})',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: the model',
+    find: 'return a.setAttribute(`position`,new Ta(o,3)),a.setAttribute(`normal`,new Ta(s,3)),a.setAttribute(`uv`,new Ta(c,2)),a.setAttribute(`at`',
+    put: 'return NB.slab.stretch(v0,o,l,c),a.setAttribute(`position`,new Ta(o,3)),a.setAttribute(`normal`,new Ta(s,3)),a.setAttribute(`uv`,new Ta(c,2)),a.setAttribute(`at`',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: how far its shadow on the bike reaches',
+    find: 'E0.uPs.value.set(n.x,n.y,n.z,.16)',
+    put: 'E0.uPs.value.set(n.x,n.y,n.z,v0.far)',
+  },
+  {
+    area: 'phone',
+    why: 'tablet: change between both at once',
+    find: 'oN(),kj=new tv(nj,_M);',
+    put: 'oN(),NB.slab.set=e=>{let S=aO.toFixed(4),n=oO;Object.assign(v0,NB.slab.size(!!e));aO=v0.lcd[0]/v0.lcd[1];oO=Math.round(iO/aO);if(n==oO)return;let t=NB.slab.words(S,n,aO.toFixed(4),oO);for(let r of[tN.sc,nN.sc])r.traverse(({material:i})=>{i?.vertexShader&&(i.vertexShader=t(i.vertexShader),i.fragmentShader=t(i.fragmentShader),i.needsUpdate=!0)});CO[1]=oO-131;CO[3]=oO-101;tN.rt.setSize(tN.lo?640:iO,tN.lo?Math.round(640/aO):oO);tN.key=nN.key=``;E0.uPh.value.set(v0.a,v0.b,.006);rN.nb0||=rN.F.o;rN.F.o=NB.slab.place(!!e,rN.nb0,rN.F.y,rN.F.z);rN.solid.h=[v0.a-.002,v0.b-.002,.0065];rN.shape(oM.now.phone);NB.resize(oO)},NB.slab.set(O.nbTab),kj=new tv(nj,_M);',
+  },
+  {
+    area: 'menu',
+    why: 'tablet: the option under Phone',
+    find: '{k:`tag`,t:`flag`,n:`Key tag`,',
+    put: '{k:`nbTab`,t:`flag`,n:`Tablet`,if:()=>O.phone,d:()=>`A tablet takes the place of the phone: a bigger map, song and web page.`},{k:`tag`,t:`flag`,n:`Key tag`,',
+  },
+  {
+    area: 'menu',
+    why: 'tablet: on and off',
+    find: 'e==`tag`||e==`phone`?oN()',
+    put: 'e==`nbTab`?NB.slab.set(O.nbTab):e==`tag`||e==`phone`?oN()',
+  },
+  {
+    area: 'phone',
     why: 'music screen over the whole map',
     find: ',3),this.reset()}small(e){',
     put: ',3),NB.tex=new dc(NB.canvas),NB.tex.colorSpace=``,NB.tex.generateMipmaps=!0,NB.tex.minFilter=1008,NB.tex.anisotropy=4,this.nb=s(new Nl(2,2),new nu({uniforms:{t:{value:NB.tex},night:this.u.night},transparent:!0,depthTest:!1,depthWrite:!1,vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`precision highp float;varying vec2 v;uniform sampler2D t;uniform float night;void main(){vec4 c=texture2D(t,v);gl_FragColor=vec4(pow(c.rgb/max(c.a,.01),vec3(2.2))*mix(1.,.55,night),c.a);}`}),5),this.reset()}small(e){',
@@ -350,7 +410,7 @@ const PATCHES = [
     area: 'menu',
     why: 'Speed feel does not rebuild the picture',
     find: '[`move`,`shake`,`calmCrash`,',
-    put: '[`nbReal`,`nbCam`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
+    put: '[`nbReal`,`nbCam`,`nbFit`,`nbWCloth`,`nbWPat`,`nbWJ`,`nbWJ2`,`nbWG`,`nbWG2`,`nbWT`,`nbWJH`,`nbWJ2H`,`nbWGH`,`nbWG2H`,`nbWTH`,`nbRide`,`nbRdLean`,`nbRdDeep`,`nbRdBlur`,`nbRdLens`,`nbRdShake`,`nbVol`,`nbSrc`,`nbPhLay`,`nbPhCol`,`nbPhBack`,`nbPhTime`,`nbTab`,`nbSky`,`nbSkyN`,`nbSkyTurn`,`nbSkyGain`,`speedFeel`,`sfAdv`,`sfView`,`sfBlur`,`sfEdge`,`sfWind`,`sfShake`,`sfFrom`,`sfFull`,`move`,`shake`,`calmCrash`,',
   },
   {
     area: 'menu',
@@ -605,7 +665,7 @@ const CHOICE = [
     area: 'menu',
     why: 'first value of Speed feel',
     find: 'game:{veil:`off`,bike:`harz`,',
-    put: 'game:{veil:`off`,nbRide:!1,nbRdLean:1,nbRdDeep:1,nbRdBlur:1,nbRdLens:1,nbRdShake:1,nbSrc:`sc`,nbPhLay:`cover`,nbPhCol:`auto`,nbPhBack:`blur`,nbPhTime:!0,nbSky:`original`,nbSkyN:`original`,nbSkyTurn:0,nbSkyGain:1,nbFit:`original`,nbWCloth:`hoodie`,nbWPat:`stripes`,nbWJ:`black`,nbWJ2:`red`,nbWG:`black`,nbWG2:`red`,nbWT:`original`,nbWJH:`#c21a1a`,nbWJ2H:`#e9e9e6`,nbWGH:`#121316`,nbWG2H:`#c21a1a`,nbWTH:`#17264e`,speedFeel:1,sfAdv:!1,sfView:1,sfBlur:1,sfEdge:1,sfWind:1,sfShake:1,sfFrom:100,sfFull:300,bike:`harz`,',
+    put: 'game:{veil:`off`,nbRide:!1,nbRdLean:1,nbRdDeep:1,nbRdBlur:1,nbRdLens:1,nbRdShake:1,nbSrc:`sc`,nbPhLay:`cover`,nbPhCol:`auto`,nbPhBack:`blur`,nbPhTime:!0,nbTab:!1,nbSky:`original`,nbSkyN:`original`,nbSkyTurn:0,nbSkyGain:1,nbFit:`original`,nbWCloth:`hoodie`,nbWPat:`stripes`,nbWJ:`black`,nbWJ2:`red`,nbWG:`black`,nbWG2:`red`,nbWT:`original`,nbWJH:`#c21a1a`,nbWJ2H:`#e9e9e6`,nbWGH:`#121316`,nbWG2H:`#c21a1a`,nbWTH:`#17264e`,speedFeel:1,sfAdv:!1,sfView:1,sfBlur:1,sfEdge:1,sfWind:1,sfShake:1,sfFrom:100,sfFull:300,bike:`harz`,',
   },
   {
     area: 'menu',
@@ -620,7 +680,7 @@ const INDEX = [
     area: 'menu',
     why: 'load the mod first',
     find: '<script type="module"',
-    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/browser.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
+    put: '<script src="/nb.js"></script><script src="/ride.js"></script><script src="/cam.js"></script><script src="/phone.js"></script><script src="/tablet.js"></script><script src="/browser.js"></script><script src="/music.js"></script><script src="/sky.js"></script><script src="/wear.js"></script><script src="/figure.js"></script><script src="/green.js"></script><script src="/real.js"></script><script src="/presets.js"></script><script src="/replay.js"></script><script src="/gothic.js"></script><script src="/lyrics.js"></script><script src="/mp.js"></script><script type="module"',
   },
 ];
 module.exports = { PATCHES, CHOICE, INDEX, patch };
