@@ -122,6 +122,7 @@
     asked = 0,
     turned = 0; // the "Lyrics timing" of this song
   const on = () => (Object.hasOwn(LOOK, NB.G?.nbLyr) ? LOOK[NB.G.nbLyr] : null),
+    want = () => !!on() || NB.look?.().layout == 'lyrics', // over the road, on the phone, or both
     stamp = () => performance.now() / 1000,
     id = s => ('nbLyrT:' + s.artist + ' - ' + s.title).slice(0, 120),
     pos = () => {
@@ -129,6 +130,24 @@
       return s ? s.pos + (s.paused ? 0 : Math.min(3, (performance.now() - (NB.nowAt || 0)) / 1000)) + (+NB.G.nbLyrT || 0) : 0;
     };
   lyr.pos = pos;
+  lyr.want = want;
+  // the same words line by line, for the phone: [{t, end, words: [{w, t}]}]
+  let sheetOf = null,
+    sheet = [];
+  lyr.sheet = () => {
+    if (sheetOf != lyr.list) {
+      sheetOf = lyr.list;
+      sheet = [];
+      let n = -1;
+      for (const p of lyr.list) {
+        if (p.line != n) sheet.push({ t: p.t, end: 0, words: [] });
+        n = p.line;
+        sheet.at(-1).words.push(...p.words);
+        sheet.at(-1).end = p.end;
+      }
+    }
+    return sheet;
+  };
   lyr.blocks = () => blocks;
   lyr.again = () => (key = '');
   // better times for the song that plays: the pieces on the road stay, the next ones come by the new clock. {title, artist, state, text, ear}
@@ -149,7 +168,7 @@
   };
   async function song() {
     const s = NB.now,
-      k = s && on() ? JSON.stringify([s.title, s.artist, Math.round(s.dur)]) : '';
+      k = s && want() ? JSON.stringify([s.title, s.artist, Math.round(s.dur)]) : '';
     // the timing belongs to the song: it is kept for it and comes back with it
     if (k && k == key && NB.G.nbLyrT !== turned) NB.keep?.set(id(s), (turned = NB.G.nbLyrT));
     if (k == key && !(lyr.state == 'failed' && stamp() - asked > 30)) return;
@@ -320,7 +339,7 @@
   let hears = false;
   lyr.frame = (o, me, hidden) => {
     song();
-    const ear = !!on() && NB.G.nbLyrE == 'on';
+    const ear = want() && NB.G.nbLyrE == 'on';
     if (ear != hears) NB.ear?.((hears = ear));
     shown = !!(!hidden && on() && NB.riding() && lyr.list.length && NB.now);
     if (!shown) {
@@ -545,7 +564,7 @@ void main(){vec2 o=vec2(0.);
       k: 'nbLyrE',
       t: 'pick',
       n: 'Lyrics, listen along',
-      if: () => !!on(),
+      if: want,
       o: () => [['off', 'Off'], ['on', 'On']],
       d: e =>
         e != 'on'
@@ -561,6 +580,6 @@ void main(){vec2 o=vec2(0.);
     { k: 'nbLyrM', t: 'pick', n: 'Lyrics, movement', if: () => !!on(), o: () => pick(MOVE), d: () => 'How the letters come and go.' },
     { k: 'nbLyrP', t: 'pick', n: 'Lyrics, place', if: () => !!on(), o: () => pick(PLACE), d: () => 'Where the words stand.' },
     { k: 'nbLyrS', t: 'range', lo: 0.5, hi: 1.5, st: 0.05, n: 'Lyrics, size', if: () => !!on(), d: () => 'How large the letters are.' },
-    { k: 'nbLyrT', t: 'range', lo: -3, hi: 3, st: 0.1, n: 'Lyrics, timing', if: () => !!on(), d: () => 'To the right the words come earlier, to the left later. It is kept for each song.', u: late },
+    { k: 'nbLyrT', t: 'range', lo: -3, hi: 3, st: 0.1, n: 'Lyrics, timing', if: want, d: () => 'To the right the words come earlier, to the left later. It is kept for each song.', u: late },
   ];
 })(window.NB);

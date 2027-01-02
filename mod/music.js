@@ -797,11 +797,11 @@
     x ??= await api?.ears('get');
     if (!x || !open || at.path != EARS) return;
     const G = NB.G,
-      on = G.nbLyrE == 'on' && G.nbLyr != 'off',
+      on = G.nbLyrE == 'on' && NB.lyr.want(),
       had = document.activeElement?.dataset?.f,
       grid = el('div', 'models'),
       turn = btn('', on ? 'Switch listen along off' : 'Switch listen along on', () => {
-        if (!on && G.nbLyr == 'off') G.nbLyr = 'gothic';
+        if (!on && !NB.lyr.want()) G.nbLyr = 'gothic';
         G.nbLyrE = on ? 'off' : 'on';
         NB.save();
         NB.ear(!on);
@@ -922,6 +922,8 @@
       b.append(...inner);
       box.append(b);
     };
+    if (l.layout == 'lyrics')
+      out.push(el('p', 'about', 'The words come from lrclib.net, lrcmux.dev and the AMLL database on GitHub. The first two get title, artist and length of your song.' + NB.lyr.note()));
     grid.dataset.k = 'l';
     device.dataset.k = 'd';
     for (const [k, n] of Object.entries(NB.LAYOUT)) {
@@ -966,7 +968,7 @@
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
       g.scale(c.width / 1024, c.width / 1024);
-      NB.drawSong(g, NB.demo(), k ? { ...l, layout: k } : l, NB.H, NB.turn);
+      NB.drawSong(g, NB.demo(), { ...l, layout: k || l.layout, sample: true }, NB.H, NB.turn);
     }
   }
 

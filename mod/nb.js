@@ -339,7 +339,7 @@
     bar = null,
     fade = 0;
   NB.songNote = x => {
-    const say = x && NB.G.nbLyr && NB.G.nbLyr != 'off' && x.ear == 'ready' ? SAY[x.state == 'none' ? 'small' : x.state] : '',
+    const say = x && NB.lyr?.want() && x.ear == 'ready' ? SAY[x.state == 'none' ? 'small' : x.state] : '',
       k = say && x.title + x.artist + x.state;
     if (!say || k == told) return;
     told = k;

@@ -808,3 +808,11 @@ test('whole presets: camera and picture go with them, old codes still work', () 
   for (const bad of [{ nbCam: 'evil' }, { fov: 20 }, { fov: 170 }, { toneNight: 'x' }]) expect(NB.presets.read(make({ ...x, ...bad }))).toBe(null);
   [NB.G, NB.skies, NB.save] = was;
 });
+test('the lyrics on the phone: which line stands in front', () => {
+  const sheet = [
+    { t: 1, end: 3, words: [] },
+    { t: 4, end: 6, words: [] },
+    { t: 20, end: 22, words: [] },
+  ];
+  expect([0, 1, 3.5, 3.9, 6.5, 7.5, 19, 21, 99].map(p => NB.lineAt(sheet, p))).toEqual([0, 0, 0, 1, 1, 2, 2, 2, 2]);
+});

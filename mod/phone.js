@@ -6,7 +6,7 @@
     FONT = '"Segoe UI","Helvetica Neue",Arial,sans-serif';
   let H = 462; // 682 on the tablet
   NB.H = H;
-  NB.LAYOUT = { cover: 'Cover', full: 'Full cover', record: 'Record', text: 'Big text', map: 'Map and song', off: 'Map only' };
+  NB.LAYOUT = { cover: 'Cover', full: 'Full cover', record: 'Record', text: 'Big text', lyrics: 'Lyrics', map: 'Map and song', off: 'Map only' };
   NB.COLOUR = {
     auto: 'From the cover',
     orange: '#ff5500',
@@ -20,6 +20,12 @@
   };
   NB.BACK = { blur: 'Blurred cover', dark: 'Dark', light: 'Light', colour: 'Colour' };
   const DEMO = { title: 'Your song', artist: 'The artist', paused: false, pos: 83, dur: 214 },
+    SAMPLE = ['The words of your song', 'stand here while you ride', 'and every word lights up', 'in the moment it is sung'].map((x, i) => ({
+      t: i * 4,
+      end: i * 4 + 4,
+      words: x.split(' ').map((w, n) => ({ w, t: i * 4 + n * 0.5 })),
+    })),
+    SAY = { asking: 'Looking for the lyrics…', none: 'No lyrics for this song', failed: 'No answer, trying again…', learn: 'Listening for the times…', write: 'The model writes them…', remix: 'Looking for the original…' },
     has = (o, k) => Object.hasOwn(o, k);
   NB.look = () => ({
     layout: has(NB.LAYOUT, NB.G.nbPhLay) ? NB.G.nbPhLay : 'cover',
@@ -32,6 +38,12 @@
     const h = Math.floor(s / 3600),
       m = Math.floor(s / 60) % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0');
+  };
+  // which line stands in front at the moment p: the one being sung, and in a longer break already the next one
+  NB.lineAt = (sheet, p) => {
+    let i = sheet.findLastIndex(x => x.t <= p + 0.12);
+    if (i < 0 || (sheet[i + 1] && p > sheet[i].end + 1)) i++;
+    return i;
   };
   // the liveliest colour of a picture (r,g,b,a,…), bright enough to be read on black; white for a grey picture
   NB.lively = d => {
@@ -214,6 +226,87 @@
     return lines(g, s.title, w, 2).length > 1;
   };
 
+  let front = '',
+    since = 0; // when the line in front came, for its short glide
+  function lyrics(g, s, look, h, strong, ink, timed) {
+    const real = NB.lyr?.sheet() || [],
+      demo = look.sample && !(NB.now && real.length),
+      sheet = demo ? SAMPLE : real,
+      p = demo ? 5.1 : NB.lyr?.pos() || 0,
+      tight = h < 462,
+      tall = h > 500,
+      w = W - 96,
+      foot = h - (timed ? 30 : 16);
+    if (timed) {
+      g.fillStyle = ink + '40';
+      g.fillRect(0, h - 12, W, 12);
+      g.fillStyle = strong;
+      g.fillRect(0, h - 12, W * Math.min(1, s.pos / s.dur), 12);
+    }
+    if (!sheet.length) {
+      words(g, s, 48, w, tight ? 90 : h * 0.34, tight ? 72 : 88, 54, ink, ink);
+      font(g, 48, 600);
+      g.fillStyle = strong;
+      g.fillText(SAY[NB.lyr?.state] || SAY.asking, 48, foot - 24);
+      return;
+    }
+    let y = 24;
+    if (!tight) {
+      font(g, 40, 600);
+      g.fillStyle = ink + 'd0';
+      g.fillText(lines(g, s.title + '  ·  ' + s.artist, w, 1)[0] || '', 48, 58);
+      y = 84;
+    }
+    // the words of one line in rows of width w
+    const rows = (l, px) => {
+      font(g, px, 800);
+      const gap = g.measureText(' ').width,
+        out = [[]];
+      let x = 0;
+      for (const o of l.words) {
+        const wide = g.measureText(o.w).width;
+        if (x && x + wide > w) {
+          out.push([]);
+          x = 0;
+        }
+        out.at(-1).push({ ...o, x });
+        x += wide + gap;
+      }
+      return out;
+    };
+    const i = NB.lineAt(sheet, p),
+      most = tight ? 2 : tall ? 4 : 3,
+      age = demo ? 1 : Math.min(1, (performance.now() - since) / 220);
+    if (tall && sheet[i - 1]) {
+      g.fillStyle = ink + 'a0';
+      font(g, 54, 700);
+      g.fillText(lines(g, sheet[i - 1].words.map(x => x.w).join(' '), w, 1)[0], 48, y + 50);
+      y += 92;
+    }
+    y += 54 * (1 - age) ** 2;
+    let px = tight ? 84 : tall ? 104 : 96,
+      r = rows(sheet[i], px);
+    while (r.length > most && px > 46) r = rows(sheet[i], (px -= 6));
+    const now = sheet[i].words.findLast(x => x.t <= p + 0.06);
+    for (const row of r) {
+      y += px;
+      for (const o of row) {
+        g.fillStyle = now && o.t == now.t ? strong : o.t <= p ? ink : ink + '90';
+        g.fillText(o.w, 48 + o.x, y, w);
+      }
+      y += px * 0.12;
+    }
+    y += tight ? 10 : 26;
+    for (let n = i + 1; sheet[n]; n++) {
+      font(g, 58, 700);
+      const l = lines(g, sheet[n].words.map(x => x.w).join(' '), w, 2);
+      if (y + l.length * 66 > foot) break;
+      g.fillStyle = ink + 'a0';
+      for (const t of l) g.fillText(t, 48, (y += 66));
+      y += 20;
+    }
+  }
+
   // paints song s in the chosen look, W wide; h is the height left above the other riders, turn the angle of the record
   NB.drawSong = (g, s, look, h = H, turn = 0) => {
     const { layout, back } = look,
@@ -279,6 +372,7 @@
       return;
     }
     g.drawImage(ground(back, colour, h), 0, 0);
+    if (layout == 'lyrics') return lyrics(g, s, look, h, strong, ink, timed);
     if (layout == 'text') {
       const w = W - 104,
         big = tight ? 92 : tall ? 140 : 112,
@@ -369,6 +463,7 @@
     });
   }
   NB.turn = 0;
+  let painted = '';
   NB.paint = () => {
     const strip = NB.mp?.strip || [],
       s = NB.now,
@@ -400,6 +495,24 @@
       NB.paint();
     }
   };
+  // the lyrics are painted anew with every word, and a few times more while a new line glides in
+  setInterval(() => {
+    if (!NB.now || !NB.lyr || NB.look().layout != 'lyrics' || !NB.riding() || NB.web?.shown()) return;
+    const sheet = NB.lyr.sheet(),
+      p = NB.lyr.pos(),
+      i = sheet.length ? NB.lineAt(sheet, p) : -1,
+      line = NB.now.title + NB.now.artist + i,
+      t = performance.now();
+    if (line != front) {
+      front = line;
+      since = t;
+    }
+    const k = [line, NB.lyr.state, sheet[i]?.words.filter(x => x.t <= p + 0.06).length, Math.min(5, Math.floor((t - since) / 50))].join();
+    if (k != painted) {
+      painted = k;
+      NB.paint();
+    }
+  }, 40);
   // the record turns while the song plays on the road; every other look stands still between two seconds
   setInterval(() => {
     if (NB.now && !NB.now.paused && NB.look().layout == 'record' && NB.riding()) {
