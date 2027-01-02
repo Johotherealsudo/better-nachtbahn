@@ -668,10 +668,22 @@ const PATCHES = [
     put: 'xA=()=>NB.hok.isle(()=>bA||=Object.assign(Dy(p3(`island`)),{free:!0}))',
   },
   {
+    area: 'menu',
+    why: 'the weather of The Island can be chosen too',
+    find: 'let i=!t&&!n&&AI(),',
+    put: 'let i=!t&&NB.hok.rain(n)&&AI(),',
+  },
+  {
+    area: 'menu',
+    why: 'grass is snowed in on Hokkaido',
+    find: 'if(N4(e,7))return;',
+    put: 'if(N4(e,7)||NB.hok.on())return;',
+  },
+  {
     area: 'view',
     why: 'Hokkaido: what its land is built with',
     find: 'lP=new L7({scene:dj,',
-    put: 'nbHok=NB.hok.start({scene:dj,S:X,course:E2,build:Dy,place:e4,at:z2,width:J,groundY:(e,t)=>o2(E2(),e,t),Geometry:to,Attribute:Ta,Mesh:Io,Points:sc,Shader:nu,light:L8,haze:I8,keep:R_,load:e=>new td().loadAsync(e)}),lP=new L7({scene:dj,',
+    put: 'nbHok=NB.hok.start({scene:dj,S:X,course:E2,build:Dy,place:e4,at:z2,width:J,groundY:(e,t)=>o2(E2(),e,t),night:K,settings:O,traffic:()=>fN,Geometry:to,Attribute:Ta,Mesh:Io,Points:sc,Shader:nu,light:L8,haze:I8,keep:R_,load:e=>new td().loadAsync(e)}),lP=new L7({scene:dj,',
   },
 ];
 // the file that holds the first values of the settings

@@ -5,7 +5,7 @@
 const PIECE = 90 // metres of road in one mesh
 const AHEAD = 12
 const STEP = 2
-const own = {} // Better Nachtbahn puts a material of its own in here
+const own = {} // what Better Nachtbahn does in its own way
 const far = []
 for (let d = 1.2; d < 10; d += 1) far.push(d)
 for (let d = 10.2; d < 40; d += 2) far.push(d)
@@ -180,8 +180,13 @@ function blur(h, rows, cols, r) {
   return a
 }
 
-// Hokkaido under Ride, Free Ride: a card of its own. It rides like The Island: no traffic, and at the end of the road it begins again.
-function free(game, mod, id) {
+// Hokkaido under Ride, Free Ride: a card of its own. It rides like The Island: at the end of the road it begins again.
+// Both get the choice of traffic and weather that the game hides there.
+const SKIES = ['Light snow', 'Heavy snow', 'Clear']
+const CSS = `#menu #p-free.isle [data-a=cars],#menu #p-free.isle:not(.hok) [data-a=weather]{display:revert-layer!important}
+#p-free:not(.hok) [data-a=hokkaido-sky],#p-free.hok [data-a=weather]{display:none!important}`
+
+function free(game, mod, id, sky) {
   let chosen = false
   let road = null
   game.change('isle.isleRoad', old => (...a) => {
@@ -192,10 +197,21 @@ function free(game, mod, id) {
   const click = e => {
     const card = e.target.closest?.('[data-a^="ride-"]')
     if (card) chosen = card.dataset.ride === 'hokkaido'
+    const button = e.target.closest?.('[data-a="hokkaido-sky"]')
+    if (!button) return
+    e.stopPropagation()
+    sky.now = (sky.now + 1) % SKIES.length
+    sky.save()
+    label()
   }
   document.addEventListener('click', click, true)
 
   let card = null
+  let button = null
+  const style = document.createElement('style')
+  style.textContent = CSS
+  document.head.append(style)
+  const label = () => { if (button) button.querySelector('b').textContent = SKIES[sky.now] }
   let timer = 0
   const put = () => {
     const page = document.querySelector('#p-free .cards')
@@ -210,14 +226,21 @@ function free(game, mod, id) {
     film.busy = true // and does not look for a film of it
     card.querySelector('i').before(film)
     const text = card.querySelector('span')
-    text.innerHTML = '<strong>Hokkaido</strong>A mountain road in the snow. No traffic.<em></em>'
+    text.innerHTML = '<strong>Hokkaido</strong>A mountain road in the snow.<em></em>'
+    for (const n of isle.querySelectorAll('span')[0].childNodes) if (n.nodeType === 3) n.textContent = n.textContent.replace(' No traffic.', '')
+    const weather = document.querySelector('#p-free [data-a="weather"]')
+    button = weather.cloneNode(true)
+    button.dataset.a = 'hokkaido-sky'
+    button.querySelector('i').textContent = ''
+    weather.after(button)
+    label()
     const pick = () => {
       for (const c of page.children) c.classList.toggle('sel', c === card)
-      document.querySelector('#p-free').classList.add('isle')
+      document.querySelector('#p-free').classList.add('isle', 'hok')
     }
     card.addEventListener('focus', pick)
     card.addEventListener('mousemove', () => { if (document.activeElement !== card) card.focus({ preventScroll: true }) })
-    for (const c of page.children) c.addEventListener('focus', () => card.classList.remove('sel'))
+    for (const c of page.children) c.addEventListener('focus', () => { card.classList.remove('sel'); document.querySelector('#p-free').classList.remove('hok') })
     page.style.setProperty('grid-template-columns', 'repeat(4, 1fr)', 'important')
     page.style.setProperty('max-width', '1660px', 'important')
     page.append(card)
@@ -226,8 +249,138 @@ function free(game, mod, id) {
   mod.onOff(() => {
     clearTimeout(timer)
     document.removeEventListener('click', click, true)
+    style.remove()
+    button?.remove()
     if (card) { card.parentNode.removeAttribute('style'); card.remove() }
   })
+  return () => chosen // Hokkaido and not The Island
+}
+
+// Traffic on roads with one lane each way (The Island, Hokkaido). The game leaves these roads empty: its own traffic needs a motorway.
+// Cars in your lane and cars that come towards you; they slow down for bends, for each other and for you. Points are not counted there, as before.
+const LEVELS = { off: 0, low: 3, normal: 6, high: 11 } // cars in each direction
+const MINE = 5.62 // metres from the left edge: the middle of the right lane
+const THEIRS = 1.88
+
+function traffic(game, pace) {
+  const get = name => game.get(name)
+  const course = () => get('road.course')()
+  let road = null // the game's traffic
+  let on = 0
+  let last = 0
+  const views = new WeakMap()
+
+  const put = (c, way, towards) => {
+    const r = Math.random()
+    c.kind = r < 0.74 ? 'sedan' : r < 0.9 ? 'van' : 'truck'
+    road.dress(c)
+    c.want = (c.kind === 'truck' ? 17 : 19 + Math.random() * 6) * pace()
+    Object.assign(c, { on: true, towards, s: way, lane: towards ? 0 : 1, next: -1, u: towards ? THEIRS : MINE, v: towards ? -c.want : c.want })
+    Object.assign(c, { ru: 0, la: 0, vu: 0, acc: 0, blink: 0, bt: 0, brk: 0, cool: 0, think: 0, age: 0, mg: 9, pd: towards ? -1 : 1 })
+  }
+  const off = c => { c.on = false; c.s = -1e4; c.cool = Math.random() * 2 }
+  const inside = way => way > 110 && way < course().fin - 10
+  const free = (way, towards) => road.list.every(c => !c.on || c.towards !== towards || Math.abs(c.s - way) > 40)
+
+  const lay = way => {
+    last = way
+    road.list.forEach((c, i) => {
+      off(c)
+      if (i >= on * 2) return
+      const towards = i >= on
+      const at = way + (towards ? 170 : 75) + (i % on + Math.random() * 0.6) * 850 / on
+      if (inside(at)) put(c, at, towards)
+    })
+  }
+
+  function drive(c, dt, riders) {
+    const dir = c.towards ? -1 : 1
+    const k = course().k
+    let bend = 1e-5
+    for (let x = 0; x <= 60; x += 15) bend = Math.max(bend, Math.abs(k(c.s + dir * x)))
+    const fast = Math.min(c.want, Math.sqrt(3.2 / bend))
+    const v = Math.abs(c.v)
+    let gap = 1e9
+    let ahead = 0
+    const see = (s, half, speed) => {
+      const d = (s - c.s) * dir
+      if (d > 0 && d - half - c.hl < gap) { gap = d - half - c.hl; ahead = speed * dir }
+    }
+    for (const o of road.list) if (o !== c && o.on && o.towards === c.towards) see(o.s, o.hl, o.v)
+    for (const r of riders) if (Math.abs(r.u - c.u) < 1.6) see(r.s, 1, r.v)
+    let acc = Math.max(-3, 1.6 * (1 - (v / fast) ** 4))
+    if (gap < 300) acc -= 1.6 * ((4 + Math.max(0, v * 1.4 + v * (v - ahead) / 4)) / Math.max(0.5, gap)) ** 2
+    acc = Math.max(-7, acc)
+    c.v = Math.max(0, v + acc * dt) * dir
+    c.acc = acc
+    c.s += c.v * dt
+    c.brk = acc < -0.9 ? 0.3 : Math.max(0, c.brk - dt)
+    c.age += dt
+    c.dive = (c.dive || 0) + (Math.max(-6, acc) - (c.dive || 0)) * Math.min(1, dt * 5)
+    c.u = (c.towards ? THEIRS : MINE) + 0.16 * Math.sin(c.age * 0.4 + c.id)
+    road.sway(c, dt, c.towards)
+  }
+
+  function step(dt, me) {
+    road.clock += dt
+    if (road.frozen) return
+    if (Math.abs(me.s - last) > 100) lay(me.s) // the road began again
+    last = me.s
+    const riders = me.extra ? [me, me.extra] : [me]
+    for (let i = 0; i < on * 2; i++) {
+      const c = road.list[i]
+      if (!c) continue
+      if (c.on) {
+        drive(c, dt, riders)
+        const far = c.s - me.s
+        if (far < (c.towards ? -80 : -160) || far > 1000 || !inside(c.s)) off(c)
+      } else if ((c.cool -= dt) < 0) {
+        c.cool = 0.8
+        const way = me.s + 620 + Math.random() * 330
+        if (inside(way) && free(way, i >= on)) put(c, way, i >= on)
+      }
+    }
+  }
+
+  // The game takes a vehicle for oncoming when it is far left of the motorway's middle, and it looks only once. Here it gets that first look, then the true place.
+  function facing(c) {
+    let v = views.get(c)
+    if (!v) {
+      v = Object.create(c, { u: { get() { if (this.first) { this.first = false; return -9 } return c.u } }, v: { get: () => Math.abs(c.v) }, first: { value: true, writable: true } })
+      views.set(c, v)
+    }
+    v.first = true
+    return v
+  }
+
+  function install() {
+    const t = get('main.traffic')
+    if (road || !t) return
+    road = t
+    const old = { lay: t.lay, free: t.free, step: t.step, draw: t.draw }
+    t.lay = function (plan, seed) {
+      old.lay.call(this, plan, seed)
+      const c = course()
+      on = !plan && c?.free && !own.together?.() ? LEVELS[get('settings.settings').cars] ?? LEVELS.normal : 0
+      if (!on) return
+      while (this.list.length < on * 2) this.list.push(this.blank(this.list.length))
+      lay(118)
+    }
+    t.free = function () {
+      on = 0
+      for (const c of this.list) delete c.towards
+      return old.free.call(this)
+    }
+    t.step = function (dt, me) { return on && course()?.free ? step(dt, me) : old.step.call(this, dt, me) }
+    t.draw = function (...a) {
+      const list = this.list
+      if (!list.some(c => c.on && (c.towards || c.v < -1))) return old.draw.apply(this, a)
+      this.list = list.map(c => (c.on && (c.towards || c.v < -1) ? facing(c) : c))
+      try { return old.draw.apply(this, a) } finally { this.list = list }
+    }
+    return () => { for (const k in old) delete t[k] }
+  }
+  return { install, cars: () => (on ? road.list.filter(c => c.on) : []) }
 }
 
 // Hokkaido: a closed mountain road in the snow. The land beside it comes from a real scan (CREDITS.txt).
@@ -256,7 +409,23 @@ async function hokkaido (game, mod) {
   const snow = await land(game, mod, COURSE.id)
   const id = game.add.course(COURSE)
   snow.use(id)
-  free(game, mod, id)
+  const sky = { now: mod.load('sky', 0), save: () => mod.save('sky', sky.now) } // 0 light snow, 1 heavy snow, 2 clear
+  const chosen = free(game, mod, id, sky)
+  own.chosen = chosen
+  const cars = traffic(game, () => (chosen() ? 0.85 : 1) * (game.world.rain ? 0.85 : 1))
+  // the grass stands on the game's ground, and that lies below the snow here: only crooked tips would look out
+  game.change('road.nearBridge', old => (way, room) => (room === 7 && snow.here()) || old(way, room))
+  let undo = cars.install()
+  mod.onOff(() => undo?.())
+  game.change('main.useRoad', old => (name, isle) => {
+    undo ||= cars.install()
+    // rain on The Island: the game never starts it there
+    if (isle && game.get('main.setWeather') && !chosen() && game.get('settings.settings').weather === 'rain' && !game.world.rain) {
+      game.get('main.setWeather')(true)
+      game.get('specs.setWet')(true)
+    }
+    return old(name, isle)
+  })
 
   const air = game.add.flakes({ size: 0.022, fall: 1.3, sway: 0.5 })
   let was = false
@@ -265,18 +434,18 @@ async function hokkaido (game, mod) {
     snow.step(here)
     if (!here && !was) return
     was = here
-    air.count = here ? set.fall * 90 : 0
+    air.count = here ? [set.fall, 260, 0][sky.now] * 90 : 0
     game.world.snow = here ? 1 : 0
-    game.world.fog = here ? set.fog : 1
+    game.world.fog = here ? [set.fog, 14, 1][sky.now] : 1
     game.world.land = here ? [2.3, 2.3, 2.3] : [1, 1, 1]
     game.world.road = here ? [1.15, 1.2, 1.28] : [1, 1, 1]
-    game.tune({ grip: here ? set.grip : 1 })
+    game.tune({ grip: here ? set.grip * (sky.now === 1 ? 0.9 : 1) : 1 })
   })
 }
 
 // What the mod loader gives a mod, given by Better Nachtbahn: only the few things Hokkaido needs.
 const NB = window.NB;
-const U = { uSnow: { value: 0 }, uLandC: { value: [1, 1, 1] }, uRoadC: { value: [1, 1, 1] }, uTreeC: { value: [1, 1, 1] } };
+const U = { uSnow: { value: 0 }, uLandC: { value: [1, 1, 1] }, uRoadC: { value: [1, 1, 1] }, uTreeC: { value: [1, 1, 1] }, uFog: { value: 42e-5 } };
 const wrap = {}, frames = [], put = [];
 let G = null, def = null;
 const H = (NB.hok = {
@@ -284,6 +453,8 @@ const H = (NB.hok = {
   // switches the game's own snow on in its shaders; with snow 0 and colours 1 the picture stays as it is
   GLSL: '\n#ifndef MODS_G\n#define MODS_G\nuniform float uSnow;uniform vec3 uLandC,uRoadC,uTreeC;\n#endif\n',
   isle: old => (wrap['isle.isleRoad'] ? wrap['isle.isleRoad'](old)() : old()),
+  // the game asks before a ride on The Island: may it rain there? Not on Hokkaido, which has a weather of its own
+  rain: isle => !isle || !own.chosen?.(),
   on: () => !!def && G.course()?.id == def.id,
   start(g) {
     G = g;
@@ -309,8 +480,11 @@ const mod = {
   json: f => fetch(FILES[f]).then(r => r.json()),
   settings: d => Object.fromEntries(Object.entries(d).map(([k, x]) => [k, x.value])),
   onOff() {},
+  load: (k, other) => { try { return JSON.parse(localStorage['nb-hokkaido-' + k]); } catch { return other; } },
+  save: (k, v) => { try { localStorage['nb-hokkaido-' + k] = JSON.stringify(v); } catch {} },
 };
 let flakes = null;
+own.together = () => !!NB.mp?.on; // with friends the game's own way with cars stays as it is
 // the game's dusk on snow: light from above, the glow where the sun went down, then its haze
 own.snow = map =>
   G.keep(
@@ -326,7 +500,7 @@ const game = () => ({
   three: { BufferGeometry: G.Geometry, BufferAttribute: G.Attribute, Mesh: G.Mesh },
   texture: f => G.load(FILES[f]).then(t => ((t.colorSpace = 'srgb'), t)),
   change: (name, f) => (wrap[name] = f),
-  get: name => ({ 'road.groundY': G.groundY, 'road.course': G.course, 'courses.courseOf': () => def, 'course.build': d => wrap['course.build'](G.build)(d) })[name],
+  get: name => ({ 'road.groundY': G.groundY, 'road.course': G.course, 'courses.courseOf': () => def, 'main.traffic': G.traffic(), 'settings.settings': G.settings, 'course.build': d => wrap['course.build'](G.build)(d) })[name],
   road: {
     at: G.at,
     width: G.width,
@@ -343,7 +517,8 @@ const game = () => ({
     set snow(v) { U.uSnow.value = v; },
     set land(v) { U.uLandC.value = v; },
     set road(v) { U.uRoadC.value = v; },
-    set fog(v) {},
+    set fog(v) { U.uFog.value = 42e-5 * v * (v > 6 ? 2.5 : 1); },
+    get rain() { return G.night.rain; },
   },
   tune() {},
   on: (when, f) => frames.push(f),
@@ -359,13 +534,13 @@ const game = () => ({
 });
 // falling snow: points in a box that goes with the rider
 function snowfall() {
-  const N = 9000, R = 16, at = new Float32Array(N * 3).map(() => Math.random());
+  const N = 24000, R = 16, at = new Float32Array(N * 3).map(() => Math.random());
   const g = new G.Geometry();
   g.setAttribute('position', new G.Attribute(at, 3));
-  const u = { uE: { value: [0, 0, 0] }, uT: { value: 0 }, uK: { value: innerHeight } };
+  const u = { uE: { value: [0, 0, 0] }, uT: { value: 0 }, uK: { value: innerHeight }, uZ: { value: 0.022 } };
   const mesh = new G.Points(g, new G.Shader({
     transparent: true, depthWrite: false, uniforms: u,
-    vertexShader: `uniform vec3 uE;uniform float uT,uK;varying float vA;void main(){vec3 p=position*${R * 2}.;p.y-=uT*1.3;p.x+=sin(uT*.7+position.z*40.)*.5;p=mod(p-uE,${R * 2}.)-${R}.;float d=length(p);vec4 mv=viewMatrix*vec4(p+cameraPosition,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(.022*uK/max(.3,-mv.z),1.,9.);vA=.75*smoothstep(${R}.,${R * 0.6},d)*smoothstep(.5,1.5,d);}`,
+    vertexShader: `uniform vec3 uE;uniform float uT,uK,uZ;varying float vA;void main(){vec3 p=position*${R * 2}.;p.y-=uT*1.3;p.x+=sin(uT*.7+position.z*40.)*.5;p=mod(p-uE,${R * 2}.)-${R}.;float d=length(p);vec4 mv=viewMatrix*vec4(p+cameraPosition,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(uZ*uK/max(.3,-mv.z),1.,14.);vA=.75*smoothstep(${R}.,${R * 0.6},d)*smoothstep(.5,1.5,d);}`,
     fragmentShader: 'precision highp float;varying float vA;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.42,.45,.52),vA*smoothstep(.5,.2,r));}',
   }));
   mesh.frustumCulled = false;
@@ -373,7 +548,7 @@ function snowfall() {
   mesh.renderOrder = 5;
   G.scene.add(mesh);
   return {
-    set count(n) { mesh.visible = n > 0; g.setDrawRange(0, Math.min(N, n)); },
+    set count(n) { mesh.visible = n > 0; u.uZ.value = n > 9000 ? 0.034 : 0.022; g.setDrawRange(0, Math.min(N, n)); },
     step(eye) { if (mesh.visible) { u.uE.value = [eye.x % (R * 2), eye.y % (R * 2), eye.z % (R * 2)]; u.uT.value = (performance.now() / 1000) % 3200; u.uK.value = innerHeight; } },
   };
 }
